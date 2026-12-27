@@ -91,11 +91,11 @@ CONNECTORS = [
     ("Google Docs and Drive", "Yes", "Drive change notifications for linked files", "Docs and Drive APIs", "Only files the app creates or Fred opens with it (drive.file), not all of Drive", "P1", "Free"),
     ("Google Keep", "No live API for personal accounts", "Not possible", "Not possible", "None", "P1 (import only)", "Free"),
     ("Google Takeout", "Yes", "Fred downloads an export file and uploads it", "Not applicable", "None", "P1", "Free"),
-    ("Google Meet", "Partly", "Not for personal accounts (recordings and transcripts need a paid Workspace plan)", "Calendar events can carry a Meet link", "None beyond Calendar", "P1 (links only)", "Free"),
+    ("Google Meet", "Partly", "With Google AI Pro ($19.99 a month), Gemini notes and a transcript are saved as a Google Doc in Drive, which the Drive connector can read; without it, no transcripts", "Calendar events can carry a Meet link", "Read the notes Doc: Fred picks it, or read-only Drive for his own use", "P1 (links), P2 (Gemini notes)", "Free; AI Pro is optional"),
     ("Outlook calendar (personal Microsoft account)", "Yes", "Microsoft Graph change notifications, renewed every few days in code", "Graph calendar API", "Calendars.ReadWrite", "P2", "Free"),
     ("OneDrive and Word", "Yes", "Graph change notifications for linked files", "Graph files API; an Office add-in to work inside Word", "Files.ReadWrite (app folder first)", "P2", "Free"),
     ("OneNote", "Yes", "Checked on a schedule (no push for page changes)", "Graph OneNote API", "Notes.ReadWrite", "P3", "Free"),
-    ("Teams meetings", "Partly", "Transcripts need a business license", "Graph can create meeting links", "None at first", "P3", "Free"),
+    ("Teams meetings", "Partly", "Recaps on some personal Microsoft 365 plans (Microsoft's pages disagree; check); otherwise upload the recording", "Graph can create meeting links", "None at first", "P3", "Free"),
     ("Apple iCloud Calendar", "Yes", "CalDAV, checked every few minutes", "CalDAV", "An app-specific password Fred creates", "P2", "Free"),
     ("Zoom (free plan)", "Partly", "Free plan has local recording only: Fred uploads the file", "Zoom API can create meetings", "Meeting read and write", "P2", "Free"),
     ("Any calendar by email", "Yes", "Replies to our invitations (later, SES inbound)", "Standard ICS invitations by email", "None", "P2", "About $0.10 per 1,000 emails (SES)"),
@@ -128,7 +128,7 @@ PHASE1 = [
 
 NOT_POSSIBLE = [
     "Live sync with Google Keep on a personal account: Google offers its Keep API only to Workspace business accounts.",
-    "Automatic Meet or Teams transcripts on personal accounts: both need paid business plans. Uploading the file works.",
+    "Automatic Meet transcripts on a free personal account: they need Google AI Pro ($19.99 a month). Teams recaps on personal plans are unclear. Uploading the recording always works.",
     "Changing Google's own screens: we can add our agent inside Docs and Calendar with a Google Workspace add-on (P3), but not change how Google's apps work.",
 ]
 
