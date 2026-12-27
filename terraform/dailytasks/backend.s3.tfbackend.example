@@ -1,0 +1,7 @@
+# Copy to backend.s3.tfbackend (git-ignored), then:
+#   env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY terraform init -backend-config=backend.s3.tfbackend
+bucket  = "<the Costaware state bucket>"
+key     = "tfstate/dailytasks/terraform.tfstate"
+region  = "us-east-1"
+encrypt = true
+profile = "website-deploy"

@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (git-ignored).
+results_bucket = "<the website's private Docs2 bucket>"
+# daily_cron   = "cron(30 7 * * ? *)"
+# account_roles = { "<work account id>" = "arn:aws:iam::<work account id>:role/dailytasks-runner-access" }

@@ -1,0 +1,45 @@
+# Makes a repo DailyTaskable (Docs/002-standard.html): writes apps/<app>/dailytask.json to the registry and returns the tags to put
+# on the repo's own task Lambdas. It creates no Lambdas.
+
+terraform {
+  required_providers {
+    aws = { source = "hashicorp/aws", version = "~> 5.0" }
+  }
+}
+
+locals {
+  manifest = {
+    standard = "dailytask/1"
+    app      = var.app
+    repo     = var.repo
+    tasks = [for id, t in var.tasks : merge(
+      {
+        task            = id
+        title           = t.title
+        lambda          = t.lambda_arn
+        when            = { for k, v in t.when : k => v if v != null }
+        input           = t.input
+        timeout_seconds = t.timeout
+        keep_days       = t.keep_days
+        enabled         = t.enabled
+      }
+    )]
+  }
+
+  # One Lambda may do several tasks: its dailytask:tasks tag lists them all.
+  tasks_by_lambda = { for arn in distinct([for t in var.tasks : t.lambda_arn]) : arn => sort([for id, t in var.tasks : id if t.lambda_arn == arn]) }
+
+  lambda_tags = { for id, t in var.tasks : id => {
+    "dailytask:standard" = "dailytask/1"
+    "dailytask:app"      = var.app
+    "dailytask:tasks"    = join(" ", local.tasks_by_lambda[t.lambda_arn])
+  } }
+}
+
+resource "aws_s3_object" "manifest" {
+  bucket        = var.registry_bucket
+  key           = "apps/${var.app}/dailytask.json"
+  content       = jsonencode(local.manifest)
+  content_type  = "application/json"
+  cache_control = "no-cache"
+}

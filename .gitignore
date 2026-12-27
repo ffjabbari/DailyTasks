@@ -1,2 +1,17 @@
 .DS_Store
 z*.md
+.venv/
+__pycache__/
+*.egg-info/
+.coverage
+.pytest_cache/
+.ruff_cache/
+.terraform/
+*.tfstate*
+terraform.tfvars
+backend.s3.tfbackend
+*.tfplan
+build/
+dashboard/node_modules/
+dashboard/dist/
+publish.env
