@@ -3,7 +3,11 @@
   python3 scripts/sms-verify-number.py          AWS texts a code to the number
   python3 scripts/sms-verify-number.py 123456   confirm the code
 """
-import os, sys, boto3
+import os
+import sys
+
+import boto3
+
 for k in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"):
     os.environ.pop(k, None)
 c = boto3.Session(profile_name="website-deploy", region_name="us-east-1").client("pinpoint-sms-voice-v2")
