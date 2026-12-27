@@ -5,11 +5,11 @@
 <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
 </head><body>
 <nav class="topnav"><a class="back" href="index.html">← All cards</a><span class="title">001 · The idea</span></nav>
-<div class="hero"><div class="label">Card 001 · Idea · v0.1 · Dec 26, 2026</div><h1>DailyTasks: one runner for every app's daily work</h1>
+<div class="hero"><div class="label">Card 001 · Idea · v0.2 · Dec 26, 2026</div><h1>DailyTasks: one runner for every app's daily work</h1>
 <p>Every repo is an app deployed on AWS. Each app publishes a small JSON file that says what it needs done every day. DailyTasks finds
 those files, runs the tasks, and shows the results on one dashboard. A hook on Fred's Mac starts the run each morning.</p></div>
 <div class="layout"><aside class="toc"><h4>On this page</h4>
-<a href="#one">The idea in one minute</a><a href="#words">Terms</a><a href="#big">The big picture</a><a href="#find">How tasks are found</a>
+<a href="#one">The idea in one minute</a><a href="#words">Terms</a><a href="#able">What makes a repo DailyTaskable</a><a href="#contract">The DailyTask Lambda standard</a><a href="#big">The big picture</a><a href="#find">How tasks are found</a>
 <a href="#manifest">The manifest</a><a href="#morning">A morning, end to end</a><a href="#hook">The Mac hook</a><a href="#first">The first tasks</a>
 <a href="#aws">On AWS</a><a href="#safety">Safety</a><a href="#cost">Cost</a><a href="#decide">Decisions to make</a><a href="#next">Next steps</a></aside>
 <main class="main">
@@ -28,12 +28,55 @@ components, reads their daily-task configuration, and runs those tasks for us.</
 <div class="card flush"><table>
 <tr><th>Term</th><th>Meaning here</th></tr>
 <tr><td><b>App</b></td><td>One repo and everything it deploys to AWS (for example Costaware, Education, BuyStock)</td></tr>
-<tr><td><b>Component</b></td><td>One deployed piece of an app: a Lambda, an API, a Step Functions workflow</td></tr>
-<tr><td><b>Daily task</b></td><td>One thing a component should do on a schedule or on request, such as "send today's cost report"</td></tr>
-<tr><td><b>Manifest</b></td><td>The JSON file <code>dailytask.json</code> that lists an app's components and daily tasks</td></tr>
+<tr><td><b>DailyTaskable</b></td><td>A repo that defines one or more daily tasks and deploys the code for them to AWS, following the standard below</td></tr>
+<tr><td><b>Daily task</b></td><td>One thing an app wants done every day, such as "today's AWS costs", run by that app's own DailyTask Lambda</td></tr>
+<tr><td><b>DailyTask Lambda</b></td><td>A Lambda the app's repo writes and deploys, named <code>dailytask-&lt;app&gt;-&lt;task&gt;</code>, that does one daily task</td></tr>
+<tr><td><b>Manifest</b></td><td>The JSON config <code>dailytask.json</code> that lists an app's daily tasks and the DailyTask Lambda for each</td></tr>
 <tr><td><b>Daily-task bucket</b></td><td>An S3 bucket named <code>dailytask-&lt;app&gt;-…</code> that holds an app's manifest</td></tr>
-<tr><td><b>Runner</b></td><td>The DailyTasks service on AWS that finds manifests and runs the tasks</td></tr>
+<tr><td><b>DailyTask runner</b></td><td>The DailyTasks repo's own Lambda: it finds manifests and invokes the DailyTask Lambdas they list. It never runs code of its own for an app.</td></tr>
 <tr><td><b>Run</b></td><td>One pass of the runner over every enabled task, with a result per task</td></tr>
+</table></div></div>
+
+<div class="section" id="able"><div class="sh"><h2>What makes a repo DailyTaskable</h2></div>
+<div class="say"><b>Fred's rule</b>The DailyTask runner only runs prewritten DailyTask Lambdas, defined by a JSON config listing the daily tasks
+a repo wants to run. The code must live in that repo and be deployed in our AWS account as part of that repo's deployment.</div>
+<div class="card"><ol>
+<li><b>Code in the repo.</b> One DailyTask Lambda per daily task, in the app's own repo, with its tests.</li>
+<li><b>Deployed with the app.</b> The app's Terraform deploys the Lambda, named <code>dailytask-&lt;app&gt;-&lt;task&gt;</code> and tagged
+<code>dailytask:app</code> and <code>dailytask:task</code>.</li>
+<li><b>Declared in AWS.</b> The same Terraform creates the app's <code>dailytask-&lt;app&gt;-&lt;account id&gt;</code> bucket and writes
+<code>dailytask.json</code> into it from the repo.</li>
+<li><b>Follows the standard.</b> The Lambda accepts the standard event and returns the standard result (next section).</li>
+</ol></div>
+<div class="note">Any repo can become DailyTaskable by adding these four things. The DailyTasks repo needs no change to pick it up: the next run finds it.</div></div>
+
+<div class="section" id="contract"><div class="sh"><h2>The DailyTask Lambda standard</h2></div>
+<div class="card"><b>Event the runner sends</b>
+<pre class="code">{
+  "standard": "dailytask/1",
+  "run_id": "2026-12-27-mac-login-7f3c",
+  "app": "costaware",
+  "task": "aws-costs",
+  "trigger": "mac-login",            (mac-login, daily or on-demand)
+  "deadline": "2026-12-27T14:46:00Z",
+  "input": { }                        (copied from the manifest)
+}</pre></div>
+<div class="card"><b>Result the Lambda returns</b>
+<pre class="code">{
+  "standard": "dailytask/1",
+  "status": "ok",                     (ok, warn or error)
+  "summary": "work2 $17.66 this month (35% of budget), work $0.76",
+  "widget": "table",                  (number, table, text or chart)
+  "data": { },                        (what the dashboard tile shows)
+  "links": [ ]
+}</pre></div>
+<div class="card flush"><table>
+<tr><th>Rule</th><th>Why</th></tr>
+<tr><td>Finish before the deadline; Lambda's own limit is 15 minutes</td><td>The runner waits for every task in a run</td></tr>
+<tr><td>Safe to run twice on the same day</td><td>The Mac hook and the schedule can both fire</td></tr>
+<tr><td>Result under 256 KB; bigger output goes to the app's own bucket and is linked</td><td>One Lambda response must hold it</td></tr>
+<tr><td>Errors come back as <code>status: error</code> with a summary, not a crash</td><td>The dashboard can say what went wrong</td></tr>
+<tr><td>Does only its own app's work, with its own least-privilege role</td><td>The runner's permission is just "invoke"</td></tr>
 </table></div></div>
 
 <div class="section" id="big"><div class="sh"><h2>The big picture</h2></div>
@@ -45,9 +88,9 @@ flowchart LR
         B1[("dailytask-costaware&lt;br/&gt;manifest")]:::data
         B2[("dailytask-buystock&lt;br/&gt;manifest")]:::data
         B3[("dailytask-dailytasks&lt;br/&gt;manifest")]:::data
-        C1["Cost report&lt;br/&gt;Lambda"]:::svc
-        C2["Stock signal&lt;br/&gt;Lambda"]:::svc
-        C3["Dashboard data&lt;br/&gt;refresh"]:::svc
+        C1["dailytask-costaware-&lt;br/&gt;aws-costs"]:::svc
+        C2["dailytask-buystock-&lt;br/&gt;morning-signal"]:::svc
+        C3["dailytask-dailytasks-&lt;br/&gt;dashboard"]:::svc
     end
     RUN -- "1. find buckets" --> B1 & B2 & B3
     RUN -- "2. run tasks" --> C1 & C2 & C3
@@ -75,37 +118,33 @@ and checks it against the schema. A bad manifest is reported on the dashboard an
 but every repo then needs write access to a shared bucket. The bucket-per-app idea keeps each app self-contained.</div></div>
 
 <div class="section" id="manifest"><div class="sh"><h2>The manifest</h2></div>
-<div class="card"><b>dailytask.json for BuyStock (example, version 1 of the format)</b>
+<div class="card"><b>dailytask.json for BuyStock (example, standard dailytask/1)</b>
 <pre class="code">{
-  "manifest_version": 1,
+  "standard": "dailytask/1",
   "app": "buystock",
   "repo": "BuyStock",
-  "owner": "fred",
-  "components": [
-    { "id": "signal", "type": "lambda", "name": "buystock-signal" }
-  ],
   "tasks": [
     {
-      "id": "morning-signal",
+      "task": "morning-signal",
       "title": "Is now a good time to buy AMZN, GOOG, GOOGL or QQQ?",
-      "component": "signal",
+      "lambda": "dailytask-buystock-morning-signal",
       "when": { "on": ["mac-login", "daily"], "daily_at": "08:45", "timezone": "America/Chicago", "weekdays_only": true },
       "input": { "symbols": ["AMZN", "GOOG", "GOOGL", "QQQ"] },
       "timeout_seconds": 60,
-      "result": { "widget": "table", "keep_days": 90 },
+      "keep_days": 90,
       "enabled": true
     }
   ]
 }</pre></div>
 <div class="card flush"><table>
 <tr><th>Field</th><th>Meaning</th></tr>
-<tr><td><code>components</code></td><td>What the app deployed, by type and name. The runner only calls components listed here.</td></tr>
-<tr><td><code>type</code></td><td>How to run it: <code>lambda</code> to start with; later <code>stepfunctions</code> and <code>http</code>. No shell commands.</td></tr>
+<tr><td><code>lambda</code></td><td>The DailyTask Lambda to invoke. It must exist, follow the naming, and carry tags matching this app and task, or the task is skipped and reported.</td></tr>
 <tr><td><code>when</code></td><td><code>mac-login</code> (the hook), <code>daily</code> (the schedule) or <code>on-demand</code> (a button on the dashboard)</td></tr>
-<tr><td><code>input</code></td><td>Passed to the component as is</td></tr>
-<tr><td><code>result</code></td><td>How the dashboard shows it (number, table, chart, text) and how long to keep it</td></tr>
+<tr><td><code>input</code></td><td>Passed to the Lambda in the standard event</td></tr>
+<tr><td><code>timeout_seconds</code>, <code>keep_days</code></td><td>The deadline for this task, and how long its results are kept</td></tr>
 <tr><td><code>enabled</code></td><td>Turn a task off without deleting it</td></tr>
 </table></div></div>
+
 <div class="section" id="morning"><div class="sh"><h2>A morning, end to end</h2></div>
 <div class="diagram"><h4>Fred opens his Mac; the tasks run; the dashboard opens</h4><div class="mermaid">
 sequenceDiagram
@@ -113,7 +152,7 @@ sequenceDiagram
     participant H as Mac hook
     participant R as DailyTasks runner
     participant S as S3 daily-task buckets
-    participant C as App components
+    participant C as DailyTask Lambdas
     participant D as Results store
     participant U as Dashboard
     H->>R: run all tasks marked mac-login (signed request)
@@ -121,8 +160,9 @@ sequenceDiagram
     R->>S: list dailytask buckets in both accounts
     S-->>R: manifests
     R->>R: check each manifest against the schema
-    R->>C: invoke each enabled task, in parallel, with its timeout
-    C-->>R: result or error per task
+    R->>R: check each DailyTask Lambda exists and its tags match
+    R->>C: invoke each enabled DailyTask Lambda, in parallel, with the standard event
+    C-->>R: standard result per task
     R->>D: save the run and every result
     R-->>H: run ID and a one-line summary
     H->>U: open the dashboard in the browser
@@ -146,8 +186,8 @@ in a notification, and opens the dashboard.</li>
 <tr><td>1</td><td><b>Run all daily tasks from the Mac</b></td><td>DailyTasks</td><td>New: the LaunchAgent, the runner, the schedule</td></tr>
 <tr><td>2</td><td><b>Bring up the DailyTasks dashboard</b> (React)</td><td>DailyTasks</td><td>New: the dashboard, and its own manifest so it is a task like any other (refresh its data, then open)</td></tr>
 <tr><td>3</td><td><b>Today's AWS costs on the dashboard</b></td><td>Costaware (<code>terraform/cost-report</code>)</td><td>The cost-report Lambda already runs daily and emails a summary. It gains a <code>dailytask-costaware</code> bucket and
-manifest, and also returns its numbers as JSON for a dashboard tile: spend per account, forecast, budgets, stacks that are up</td></tr>
-<tr><td>4</td><td><b>Good time to buy AMZN, GOOG, GOOGL or QQQ?</b></td><td>BuyStock (new repo, not built yet)</td><td>Designed in the BuyStock repo; it only needs a component and a manifest to appear here</td></tr>
+manifest, and a <code>dailytask-costaware-aws-costs</code> Lambda that returns the standard result for a dashboard tile: spend per account, forecast, budgets, stacks that are up. The email keeps working.</td></tr>
+<tr><td>4</td><td><b>Good time to buy AMZN, GOOG, GOOGL or QQQ?</b></td><td>BuyStock (new repo, not built yet)</td><td>Designed in the BuyStock repo; it becomes DailyTaskable by deploying <code>dailytask-buystock-morning-signal</code> and its manifest</td></tr>
 </table></div>
 <div class="warn">BuyStock's answer is a signal from rules and market data, not financial advice. The dashboard will say so on its tile,
 and how the signal is made is decided in the BuyStock repo's own cards.</div></div>
@@ -156,7 +196,7 @@ and how the signal is made is decided in the BuyStock repo's own cards.</div></d
 <div class="card flush"><table>
 <tr><th>Part</th><th>Service</th><th>Why</th></tr>
 <tr><td>Runner</td><td>Lambda (Python), called through an IAM-signed function URL or <code>aws lambda invoke</code></td><td>Pay per run; nothing idle</td></tr>
-<tr><td>Fan-out to tasks</td><td>The runner invokes each component; Step Functions if runs get long</td><td>Parallel, with a timeout per task</td></tr>
+<tr><td>Running tasks</td><td>The runner invokes each DailyTask Lambda listed in a manifest, and nothing else</td><td>Parallel, with a timeout per task</td></tr>
 <tr><td>Backup schedule</td><td>EventBridge Scheduler</td><td>Runs the daily tasks without the Mac</td></tr>
 <tr><td>Results</td><td>DynamoDB on demand (runs and results) or JSON in S3</td><td>Cents a month</td></tr>
 <tr><td>Dashboard</td><td>React app; where it runs is decision 3 below</td><td></td></tr>
@@ -165,10 +205,10 @@ and how the signal is made is decided in the BuyStock repo's own cards.</div></d
 <div class="section" id="safety"><div class="sh"><h2>Safety</h2></div>
 <div class="card flush"><table>
 <tr><th>Risk</th><th>Answer</th></tr>
-<tr><td>A manifest asks the runner to do something harmful</td><td>The runner only invokes components listed in the manifest, of allowed types, that carry a <code>dailytask:app</code> tag matching the bucket's app. No shell commands, no deletes.</td></tr>
+<tr><td>A manifest asks the runner to do something harmful</td><td>The runner can only invoke Lambdas named <code>dailytask-&lt;app&gt;-*</code> whose tags match the bucket's app and task. No other actions, no shell commands, no deletes.</td></tr>
 <tr><td>Someone edits a manifest</td><td>Buckets are private; only that repo's deploy role writes its bucket. Every run records the manifest version it used.</td></tr>
 <tr><td>A task runs away with cost</td><td>A timeout per task, a once-a-day guard, and the existing budget alerts</td></tr>
-<tr><td>The runner has too much power</td><td>Its role can list and read <code>dailytask-*</code> buckets and invoke tagged functions only</td></tr>
+<tr><td>The runner has too much power</td><td>Its role can list and read <code>dailytask-*</code> buckets and invoke <code>dailytask-*</code> functions only</td></tr>
 <tr><td>Private numbers in public places</td><td>Costs and account details stay in private buckets and a private dashboard; repos keep account IDs out of code (several repos are public)</td></tr>
 </table></div></div>
 
@@ -193,7 +233,7 @@ and how the signal is made is decided in the BuyStock repo's own cards.</div></d
 <div class="section" id="next"><div class="sh"><h2>Next steps</h2></div>
 <div class="card"><ol>
 <li>Fred confirms or changes the six decisions above.</li>
-<li>Card 002: the manifest format in full, with a JSON Schema and how discovery handles errors.</li>
+<li>Card 002: the <code>dailytask/1</code> standard in full: JSON Schemas for the manifest, the event and the result, a shared Terraform module that makes any repo DailyTaskable, and how discovery handles errors.</li>
 <li>Cards for use cases, requirements, the AWS architecture, the dashboard, the Mac hook, and the cost-report change.</li>
 <li>Then build: runner and schedule, the hook, the dashboard, the Costaware manifest. BuyStock joins when its repo has a component.</li>
 </ol></div>
