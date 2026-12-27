@@ -72,7 +72,7 @@ flowchart LR
     end
     RUN -- "2. invoke" --> C1 & C2
     C1 & C2 -- "results" --> RUN
-    RUN -- "3. publish" --> PRIV[("Website private bucket&lt;br/&gt;dailytasks/")]:::data
+    RUN -- "3. publish" --> PRIV[("Website private bucket&lt;br/&gt;docs2/dailytasks/")]:::data
     PRIV --> TAB["Daily Tasks tab&lt;br/&gt;behind sign-in and MFA"]:::core
     MAC -. "opens" .-> TAB
     classDef user fill:#ffffff,stroke:#0073cf,stroke-width:2px,color:#0c2340
@@ -147,22 +147,22 @@ sequenceDiagram
 
 <div class="section" id="dash"><div class="sh"><h2>The Daily Tasks tab</h2></div>
 <div class="card"><ul>
-<li><b>Where:</b> a new private <b>Daily Tasks</b> tab on ffjconsultingllc.com, under <code>/dailytasks/</code>, behind the same Cognito sign-in
-with an authenticator code that protects Docs2 today. Fred can check it from his phone.</li>
+<li><b>Where:</b> a new <b>Daily Tasks</b> menu tab on ffjconsultingllc.com that opens <code>/docs2/dailytasks/</code>, inside the private area, so the
+same Cognito sign-in with an authenticator code that protects Docs2 protects it too. Fred can check it from his phone (card 004).</li>
 <li><b>What it is:</b> a small React app, plus the run results as JSON files, both in the website's private bucket. There is no API to
 run or pay for: the runner writes the files, the page reads them.</li>
 <li><b>What it shows:</b> one tile per task (green, amber, red or grey), today's summary, the last 30 days, and a button per on-demand task
 later (that needs a small API, designed in a later card).</li>
 <li><b>Also a task:</b> DailyTasks lists itself in the registry. Its task checks the tab is reachable and the last run is fresh.</li>
 </ul></div>
-<div class="warn">Adding the tab means a CloudFront behavior for <code>/dailytasks*</code> using the existing sign-in function, and a menu link.
-That is a change to the live website, so it is done only when Fred says go.</div></div>
+<div class="warn">Adding the tab means a menu link and one exclude in <code>sync-docs2.sh</code>; sign-in itself is unchanged. It is still a change to
+the live website, so it is done only when Fred says go.</div></div>
 
 <div class="section" id="first"><div class="sh"><h2>The first tasks</h2></div>
 <div class="card flush"><table>
 <tr><th>#</th><th>Task</th><th>App and repo</th><th>What changes</th></tr>
 <tr><td>1</td><td><b>Run all daily tasks from the Mac</b></td><td>DailyTasks</td><td>New: the LaunchAgent, the runner, the schedule</td></tr>
-<tr><td>2</td><td><b>Bring up the Daily Tasks tab</b></td><td>DailyTasks and the website</td><td>New: the React page, the private <code>/dailytasks/</code> path, and DailyTasks' own manifest</td></tr>
+<tr><td>2</td><td><b>Bring up the Daily Tasks tab</b></td><td>DailyTasks and the website</td><td>New: the React page, the <code>/docs2/dailytasks/</code> folder in the private area, and DailyTasks' own manifest</td></tr>
 <tr><td>3</td><td><b>Today's AWS costs on the tab</b></td><td>Costaware (<code>terraform/cost-report</code>)</td><td>The <b>existing</b> cost-report Lambda learns the standard event and returns spend per account, forecast, budgets and stacks that are up.
 Its daily email keeps working. Its Terraform adds the tags and writes <code>apps/costaware/dailytask.json</code>.</td></tr>
 <tr><td>4</td><td><b>Good time to buy AMZN, GOOG, GOOGL or QQQ?</b></td><td>BuyStock (new repo, not built yet)</td><td>Designed in the BuyStock repo; it joins by tagging its Lambda and writing its manifest</td></tr>
@@ -175,7 +175,7 @@ Its daily email keeps working. Its Terraform adds the tags and writes <code>apps
 <tr><td>Runner</td><td>Lambda (Python), invoked with <code>aws lambda invoke</code></td><td>Pay per run; nothing idle; no public endpoint</td></tr>
 <tr><td>Registry</td><td>One private S3 bucket</td><td>Pennies</td></tr>
 <tr><td>Backup schedule</td><td>EventBridge Scheduler</td><td>Runs the daily tasks without the Mac</td></tr>
-<tr><td>Results</td><td>JSON files in the website's private bucket under <code>dailytasks/</code></td><td>The tab reads them directly</td></tr>
+<tr><td>Results</td><td>JSON files in the website's private bucket under <code>docs2/dailytasks/data/</code></td><td>The tab reads them directly</td></tr>
 <tr><td>Tab</td><td>The existing CloudFront distribution, sign-in function and Cognito pool</td><td>Nothing new to run or pay for</td></tr>
 <tr><td>The work account</td><td>One role there that can only invoke Lambdas tagged for DailyTasks</td><td>Same pattern as the cost report's reader role</td></tr>
 </table></div></div>
@@ -202,7 +202,7 @@ Its daily email keeps working. Its Terraform adds the tags and writes <code>apps
 <tr><th>Question</th><th>Decided (Dec 26, 2026)</th></tr>
 <tr><td>Where manifests live</td><td>One shared registry bucket, a folder per app</td></tr>
 <tr><td>Which account runs the runner</td><td>work2</td></tr>
-<tr><td>Where results are shown</td><td>A private Daily Tasks tab on ffjconsultingllc.com, behind sign-in with MFA like Docs2</td></tr>
+<tr><td>Where results are shown</td><td>A Daily Tasks tab on ffjconsultingllc.com, at <code>/docs2/dailytasks/</code> behind the Docs2 sign-in with MFA (card 004)</td></tr>
 <tr><td>How the Mac calls AWS</td><td><code>aws lambda invoke</code></td></tr>
 <tr><td>Code for tasks</td><td>Reuse existing Lambdas where they exist; the cost task extends the cost-report Lambda</td></tr>
 <tr><td>Kiro's morning report</td><td>Once DailyTasks runs, Kiro reads today's run instead of running its own report</td></tr>

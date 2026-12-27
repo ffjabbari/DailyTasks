@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>005 · The Mac hook</title>
+<link rel="stylesheet" href="cards.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+</head><body>
+<nav class="topnav"><a class="back" href="index.html">← All cards</a><span class="title">005 · The Mac hook</span></nav>
+<div class="hero"><div class="label">Card 005 · Design · Dec 26, 2026</div><h1>The Mac hook (daily task 1)</h1>
+<p>A macOS LaunchAgent that starts the morning run when Fred logs in, tells him how it went, and opens the Daily Tasks tab.</p></div>
+<div class="layout"><aside class="toc"><h4>On this page</h4>
+<a href="#what">What it is</a><a href="#flow">What it does</a><a href="#files">Files</a><a href="#creds">Credentials</a>
+<a href="#install">Install and remove</a><a href="#fail">When things go wrong</a><a href="#kiro">Kiro's part</a></aside>
+<main class="main">
+<div class="section" id="what"><div class="sh"><h2>What it is</h2></div>
+<div class="card"><ul>
+<li><b>LaunchAgent:</b> macOS's own way to run a program for one user at login or at set times, configured by a small file in <code>~/Library/LaunchAgents</code>.</li>
+<li><b>Runs at login</b> (<code>RunAtLoad</code>) <b>and at 07:45</b> (<code>StartCalendarInterval</code>). If the Mac was asleep at 07:45, macOS runs it once on wake.</li>
+<li><b>Once a day:</b> the script keeps a small "last run" file and the runner also ignores repeats, so several logins in a day are harmless.</li>
+<li>This is not a Kiro hook. It works whether or not Kiro is open.</li>
+</ul></div></div>
+
+<div class="section" id="flow"><div class="sh"><h2>What it does</h2></div>
+<div class="diagram"><h4>From login to the open tab</h4><div class="mermaid">
+sequenceDiagram
+    autonumber
+    participant L as launchd
+    participant S as morning script
+    participant A as AWS (runner)
+    participant N as Notification Center
+    participant B as Browser
+    L->>S: start at login or 07:45
+    S->>S: already ran today? then stop
+    S->>S: wait for the network, up to 2 minutes
+    S->>A: aws lambda invoke dailytasks-runner, trigger mac-login
+    A-->>S: run summary
+    S->>N: notification, e.g. 3 ok, 1 warn
+    S->>B: open the Daily Tasks tab
+    S->>S: write today's date and the log line
+</div></div></div>
+
+<div class="section" id="files"><div class="sh"><h2>Files</h2></div>
+<div class="card flush"><table>
+<tr><th>File</th><th>What</th></tr>
+<tr><td><code>scripts/morning.py</code> (this repo)</td><td>The script: standard library only, calls the AWS CLI with fixed arguments, unsets the dead AWS keys the shell profile exports</td></tr>
+<tr><td><code>mac/com.ffj.dailytasks.plist</code> (this repo)</td><td>The LaunchAgent definition, copied to <code>~/Library/LaunchAgents/</code> by the installer</td></tr>
+<tr><td><code>~/Library/Logs/dailytasks.log</code></td><td>One line per run: time, outcome, summary</td></tr>
+<tr><td><code>~/.dailytasks/last-run</code></td><td>Today's date after a successful run</td></tr>
+</table></div></div>
+
+<div class="section" id="creds"><div class="sh"><h2>Credentials</h2></div>
+<div class="card flush"><table>
+<tr><th>Option</th><th>For</th><th>Against</th></tr>
+<tr><td>Use the existing admin profile</td><td>Nothing new to set up</td><td>A script running every day with full admin rights</td></tr>
+<tr><td><b>A new IAM user that may only invoke the runner</b> <span class="pill lean">lean</span></td><td>Least privilege: a stolen key can only start a run</td><td>One more access key on the Mac, added to the rotation list</td></tr>
+</table></div>
+<div class="note">The new user's key goes in <code>~/.aws/credentials</code> under a profile such as <code>dailytasks-invoke</code>, the same way the
+other profiles are kept. Creating the user is an AWS change, done with Fred's yes, and noted in the private accounts file.</div></div>
+
+<div class="section" id="install"><div class="sh"><h2>Install and remove</h2></div>
+<div class="card"><pre class="code">python3 scripts/install-mac-hook.py            copies the plist and loads it (launchctl bootstrap)
+python3 scripts/install-mac-hook.py --test     also runs it once now
+python3 scripts/install-mac-hook.py --remove   unloads it and deletes the plist</pre></div></div>
+
+<div class="section" id="fail"><div class="sh"><h2>When things go wrong</h2></div>
+<div class="card flush"><table>
+<tr><th>Problem</th><th>What the hook does</th></tr>
+<tr><td>No network yet at login</td><td>Waits up to 2 minutes, then tries again at 07:45 or the next login</td></tr>
+<tr><td>AWS refuses the call (expired or missing key)</td><td>Notification "DailyTasks: AWS sign-in failed", logged; the schedule still runs at 07:30</td></tr>
+<tr><td>The run has failed tasks</td><td>Notification with the counts; the tab shows which</td></tr>
+<tr><td>The runner itself fails</td><td>Notification and log line; the CloudWatch alarm also fires</td></tr>
+</table></div></div>
+
+<div class="section" id="kiro"><div class="sh"><h2>Kiro's part</h2></div>
+<div class="card"><ul>
+<li>On Fred's first Kiro conversation of the day, Kiro reads today's run (<code>latest.json</code>) and gives the short morning report from it.</li>
+<li>If there is no run for today, Kiro runs the Costaware report as the cost-routine steering says today.</li>
+<li>Kiro never starts or stops anything from the run without Fred's yes.</li>
+</ul></div>
+<p class="foot">Next: card 006 the cost-report change.</p></div>
+</main></div>
+<script src="cards.js"></script>
+</body></html>

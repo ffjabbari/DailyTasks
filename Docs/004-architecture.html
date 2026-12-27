@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>004 · AWS architecture and the Daily Tasks tab</title>
+<link rel="stylesheet" href="cards.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+</head><body>
+<nav class="topnav"><a class="back" href="index.html">← All cards</a><span class="title">004 · AWS architecture and the Daily Tasks tab</span></nav>
+<div class="hero"><div class="label">Card 004 · Design · Dec 26, 2026</div><h1>AWS architecture and the Daily Tasks tab</h1>
+<p>Every piece in work2, how a run works inside the runner, where results are written, and how the private tab reuses the website's
+existing sign-in with MFA without changing it.</p></div>
+<div class="layout"><aside class="toc"><h4>On this page</h4>
+<a href="#big">The whole picture</a><a href="#where">Where the tab lives</a><a href="#runner">Inside the runner</a><a href="#files">Result files</a>
+<a href="#tab">The tab</a><a href="#website">Changes to the website repo</a><a href="#stack">Terraform stack</a><a href="#cost">Cost</a></aside>
+<main class="main">
+<div class="section" id="big"><div class="sh"><h2>The whole picture</h2></div>
+<div class="diagram"><h4>DailyTasks in work2, reusing the website's private area</h4><div class="mermaid">
+flowchart LR
+    MAC(("Mac hook")):::user -- "aws lambda invoke" --> RUN["dailytasks-runner&lt;br/&gt;Lambda, Python"]:::core
+    SCH["EventBridge Scheduler&lt;br/&gt;daily"]:::svc --> RUN
+    RUN -- "read apps/*" --> REG[("dailytask-registry&lt;br/&gt;bucket")]:::data
+    RUN -- "invoke tagged" --> TL["Task Lambdas&lt;br/&gt;in work2"]:::svc
+    RUN -- "assume role" --> AR["access role&lt;br/&gt;in work"]:::gov --> TL2["Task Lambdas&lt;br/&gt;in work"]:::svc
+    RUN -- "write data files" --> PB[("Docs2 private bucket&lt;br/&gt;docs2/dailytasks/")]:::data
+    PB --> CF["CloudFront /docs2*&lt;br/&gt;existing behavior"]:::svc
+    CF --> GATE{"Edge sign-in gate&lt;br/&gt;Cognito with MFA,&lt;br/&gt;unchanged"}:::gov
+    GATE --> FRED(("Fred, Mac&lt;br/&gt;or phone")):::user
+    classDef user fill:#ffffff,stroke:#0073cf,stroke-width:2px,color:#0c2340
+    classDef core fill:#0c2340,stroke:#e8a020,stroke-width:2px,color:#ffffff
+    classDef gov fill:#0f3460,stroke:#0073cf,stroke-width:1.5px,color:#ffffff
+    classDef svc fill:#e8eef7,stroke:#0f3460,stroke-width:1.5px,color:#0c2340
+    classDef data fill:#fff7e6,stroke:#e8a020,stroke-width:2px,color:#0c2340
+</div></div></div>
+
+<div class="section" id="where"><div class="sh"><h2>Where the tab lives</h2></div>
+<div class="card flush"><table>
+<tr><th>Option</th><th>Work</th><th>Risk</th></tr>
+<tr><td><b>A. Inside the private area: <code>/docs2/dailytasks/</code></b> <span class="pill lean">lean</span></td>
+<td>None on CloudFront, the edge gate or Cognito. A menu tab links there. <code>sync-docs2.sh</code> excludes <code>dailytasks/*</code> so its <code>--delete</code> doesn't remove it.</td>
+<td>Lowest: the gate that already protects Docs2 protects this too, and one sign-in covers both</td></tr>
+<tr><td>B. Its own path: <code>/dailytasks/</code></td>
+<td>A second CloudFront behavior, a second version of the edge gate (its path prefix, callback and cookie path are fixed to <code>/docs2</code> today), and a new callback URL in Cognito</td>
+<td>Changes the live sign-in; a mistake could lock Fred out of Docs2 too</td></tr>
+</table></div>
+<div class="note">Option A gives a "Daily Tasks" tab in the menu with no change to how sign-in works. The address is less tidy; it can move
+to option B later without changing DailyTasks itself (only where the runner writes and the link points).</div></div>
+
+<div class="section" id="runner"><div class="sh"><h2>Inside the runner</h2></div>
+<div class="diagram"><h4>One run</h4><div class="mermaid">
+sequenceDiagram
+    autonumber
+    participant C as Caller (Mac hook or schedule)
+    participant R as Runner
+    participant G as Registry
+    participant T as Task Lambdas
+    participant P as Private bucket
+    C->>R: invoke with trigger mac-login or daily
+    R->>P: read today's run marker for this trigger
+    alt already ran today
+        R-->>C: the existing run summary
+    else first run today
+        R->>G: list apps and read manifests
+        R->>R: validate, pick due tasks, check tags
+        R->>T: invoke due tasks in parallel, one thread each, with deadlines
+        T-->>R: results
+        R->>R: validate results, add timing and status
+        R->>P: write the run, update latest.json and the history index
+        R->>P: delete results past each task's keep_days
+        R-->>C: run ID and a one-line summary
+    end
+</div></div>
+<div class="card flush"><table>
+<tr><th>Setting</th><th>Value</th><th>Why</th></tr>
+<tr><td>Runtime</td><td>Python 3.12 on Arm, 256 MB</td><td>Mostly waiting on other Lambdas</td></tr>
+<tr><td>Timeout</td><td>15 minutes</td><td>Longer than the longest task deadline (14 minutes)</td></tr>
+<tr><td>Concurrency</td><td>Reserved concurrency of 1</td><td>Two triggers at once can't run tasks twice</td></tr>
+<tr><td>Invoking tasks</td><td>Synchronous invoke per task in a thread pool, with the client's read timeout set to the task's deadline</td><td>Parallel, each bounded</td></tr>
+<tr><td>Schedule</td><td>Every day at 07:30 America/Chicago</td><td>Tasks with a later <code>daily_at</code> wait for the next version's per-task schedules</td></tr>
+</table></div>
+<div class="note">Version 1 runs all <code>daily</code> tasks once at 07:30. Per-task times (<code>daily_at</code>) are kept in the manifest and used
+when the runner gains one schedule per distinct time.</div></div>
+
+<div class="section" id="files"><div class="sh"><h2>Result files</h2></div>
+<div class="card"><pre class="code">docs2/dailytasks/                        the tab (React build), uploaded by this repo
+docs2/dailytasks/data/latest.json        today's run, what the tab opens with
+docs2/dailytasks/data/index.json         list of runs by day, for looking back
+docs2/dailytasks/data/runs/2026-12-27/mac-login.json
+docs2/dailytasks/data/runs/2026-12-27/daily.json</pre></div>
+<div class="card flush"><table>
+<tr><th>In a run file</th><th>Detail</th></tr>
+<tr><td>Run</td><td>ID, trigger, start and end time, counts by status, the manifest version of each app</td></tr>
+<tr><td>Per task</td><td>App, task, title, status, duration, and the task's standard result (summary, widget, data, links)</td></tr>
+</table></div>
+<div class="note">Data files are written with <code>Cache-Control: no-cache</code>, so CloudFront checks for a new version on each visit and no
+cache invalidation is needed after a run.</div></div>
+<div class="section" id="tab"><div class="sh"><h2>The tab</h2></div>
+<div class="card flush"><table>
+<tr><th>Part</th><th>Detail</th></tr>
+<tr><td>App</td><td>React built with Vite into static files; no server and no API. It reads the JSON files above.</td></tr>
+<tr><td>Top</td><td>Today's date, the run's trigger and time, and counts: ok, warn, error, invalid, skipped</td></tr>
+<tr><td>Tiles</td><td>One per task, grouped by app. Color by status; the summary; the widget (number, table, text, chart); time and duration</td></tr>
+<tr><td>Look back</td><td>A day picker from <code>index.json</code></td></tr>
+<tr><td>Safety</td><td>Task data is shown as text and numbers, never as HTML; links open only if they are <code>https://</code></td></tr>
+<tr><td>Phone</td><td>Tiles stack in one column on a small screen</td></tr>
+<tr><td>Style</td><td>The navy and white style of the cards and the website</td></tr>
+</table></div></div>
+
+<div class="section" id="website"><div class="sh"><h2>Changes to the website repo (with Fred's go)</h2></div>
+<div class="card flush"><table>
+<tr><th>Change</th><th>File</th></tr>
+<tr><td>A "Daily Tasks" menu link to <code>/docs2/dailytasks/</code>, next to the private <code>?</code> link</td><td><code>frontend/src/components/Navigation.jsx</code></td></tr>
+<tr><td>Exclude <code>dailytasks/*</code> from the Docs2 sync, so its <code>--delete</code> keeps the tab and its data</td><td><code>sync-docs2.sh</code></td></tr>
+<tr><td>Nothing in CloudFront, the edge gate or Cognito</td><td></td></tr>
+</table></div>
+<div class="note">The tab's files are uploaded by this repo's publish script with the deploy profile, under <code>docs2/dailytasks/</code> only,
+the same way project folders are published to the public site today.</div></div>
+
+<div class="section" id="stack"><div class="sh"><h2>Terraform stack</h2></div>
+<div class="card flush"><table>
+<tr><th>Stack</th><th>Account</th><th>Creates</th><th>Costaware registry</th></tr>
+<tr><td><b>dailytasks</b></td><td>work2</td><td>The registry bucket and its policy, the runner Lambda and role, the schedule, log group (14 days), alarm on runner errors</td><td><code>protected: true</code>: other repos write their manifests into its bucket</td></tr>
+<tr><td><b>dailytasks-access</b></td><td>work</td><td>The narrow access role the runner assumes</td><td>Unprotected; costs nothing</td></tr>
+</table></div>
+<div class="note">Tags: <code>costaware:system=dailytasks</code> and a component tag on everything. State in the Costaware state bucket, as for the other stacks.</div></div>
+
+<div class="section" id="cost"><div class="sh"><h2>Cost</h2></div>
+<div class="card flush"><table>
+<tr><th>Item</th><th>About per month</th></tr>
+<tr><td>Runner: about 60 runs of under a minute at 256 MB</td><td>under $0.01</td></tr>
+<tr><td>Scheduler, S3 requests and storage, logs</td><td>a few cents</td></tr>
+<tr><td>CloudFront and the edge gate for a few page views a day</td><td>pennies</td></tr>
+<tr><td><b>DailyTasks itself</b></td><td><b>under $0.10</b> (NFR-02)</td></tr>
+<tr><td>Tasks' own costs, such as the cost report's Cost Explorer requests (about $0.01 per account per run)</td><td>about $0.60 to $1.20</td></tr>
+</table></div>
+<p class="foot">Next: card 005 the Mac hook, card 006 the cost-report change.</p></div>
+</main></div>
+<script src="cards.js"></script>
+</body></html>

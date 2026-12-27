@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>003 · Use cases and requirements</title>
+<link rel="stylesheet" href="cards.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+</head><body>
+<nav class="topnav"><a class="back" href="index.html">← All cards</a><span class="title">003 · Use cases and requirements</span></nav>
+<div class="hero"><div class="label">Card 003 · Design · Dec 26, 2026</div><h1>Use cases and requirements</h1>
+<p>Who uses DailyTasks, what they do with it, what it must do, how well, and how we know the first version is done.</p></div>
+<div class="layout"><aside class="toc"><h4>On this page</h4>
+<a href="#actors">Actors</a><a href="#map">Use case map</a><a href="#uc">Use cases</a><a href="#fr">Functional requirements</a>
+<a href="#nfr">Quality targets</a><a href="#accept">Done means</a><a href="#notcov">Not in version 1</a></aside>
+<main class="main">
+<div class="section" id="actors"><div class="sh"><h2>Actors</h2></div>
+<div class="card flush"><table>
+<tr><th>Actor</th><th>Who or what</th></tr>
+<tr><td><b>Fred</b></td><td>Reads the Daily Tasks tab on his Mac or phone; adds tasks to his repos</td></tr>
+<tr><td><b>Mac hook</b></td><td>The LaunchAgent that starts a run at login (card 005)</td></tr>
+<tr><td><b>Schedule</b></td><td>The daily EventBridge schedule that starts a run without the Mac</td></tr>
+<tr><td><b>DailyTaskable repo</b></td><td>Any app repo whose Terraform lists its tasks in the registry (card 002)</td></tr>
+<tr><td><b>Runner</b></td><td>The DailyTask runner Lambda in work2</td></tr>
+<tr><td><b>Kiro</b></td><td>Reads today's run for the morning report instead of running its own</td></tr>
+</table></div></div>
+
+<div class="section" id="map"><div class="sh"><h2>Use case map</h2></div>
+<div class="diagram"><h4>Version 1</h4><div class="mermaid">
+flowchart LR
+    F(("Fred")):::user --> U1["See today's results&lt;br/&gt;on the Daily Tasks tab"]:::core
+    F --> U2["Make a repo&lt;br/&gt;DailyTaskable"]:::core
+    F --> U3["Turn a task&lt;br/&gt;off or on"]:::core
+    H(("Mac hook")):::user --> U4["Start the&lt;br/&gt;morning run"]:::core
+    S(("Schedule")):::user --> U4
+    K(("Kiro")):::user --> U5["Read today's run&lt;br/&gt;for the morning report"]:::core
+    U4 --> RUN["Runner: read registry,&lt;br/&gt;invoke tasks, publish"]:::svc
+    RUN --> U1 & U5
+    classDef user fill:#ffffff,stroke:#0073cf,stroke-width:2px,color:#0c2340
+    classDef core fill:#0c2340,stroke:#e8a020,stroke-width:2px,color:#ffffff
+    classDef svc fill:#e8eef7,stroke:#0f3460,stroke-width:1.5px,color:#0c2340
+</div></div></div>
+
+<div class="section" id="uc"><div class="sh"><h2>Use cases</h2></div>
+<div class="card flush"><table>
+<tr><th>ID</th><th>Use case</th><th>What happens</th></tr>
+<tr><td>UC-01</td><td><b>Morning run from the Mac</b></td><td>Fred logs in. The hook invokes the runner, shows a one-line notification, and opens the tab.</td></tr>
+<tr><td>UC-02</td><td><b>Run without the Mac</b></td><td>The schedule runs the <code>daily</code> tasks at their time, whether or not the Mac is on.</td></tr>
+<tr><td>UC-03</td><td><b>Second run the same day</b></td><td>The hook fires again (a second login). The runner returns today's run instead of running tasks twice.</td></tr>
+<tr><td>UC-04</td><td><b>See today's results</b></td><td>Fred signs in with MFA and sees one tile per task: status, summary and data.</td></tr>
+<tr><td>UC-05</td><td><b>Check from the phone</b></td><td>Same tab, same sign-in, readable on a small screen.</td></tr>
+<tr><td>UC-06</td><td><b>Look back</b></td><td>Fred opens a past day, up to each task's <code>keep_days</code>.</td></tr>
+<tr><td>UC-07</td><td><b>Make a repo DailyTaskable</b></td><td>Fred adds the <code>dailytaskable</code> module to a repo's Terraform and applies it. The next run picks the task up.</td></tr>
+<tr><td>UC-08</td><td><b>Turn a task off</b></td><td>Set <code>enabled = false</code> and apply; the task shows as skipped.</td></tr>
+<tr><td>UC-09</td><td><b>An app's stack is down</b></td><td>The task shows "lambda not deployed" in grey, not as a failure.</td></tr>
+<tr><td>UC-10</td><td><b>A task fails</b></td><td>Its tile is red with the reason; every other task still runs and shows.</td></tr>
+<tr><td>UC-11</td><td><b>AWS costs</b></td><td>The cost-report Lambda's tile shows spend, projection and budget per account (card 006).</td></tr>
+<tr><td>UC-12</td><td><b>Stock signal</b></td><td>BuyStock's tile, once that repo deploys its Lambda (not in version 1's scope to build).</td></tr>
+<tr><td>UC-13</td><td><b>Kiro's morning report</b></td><td>Kiro reads today's run file and summarizes it; if there is none yet, it runs its own report as today.</td></tr>
+</table></div></div>
+
+<div class="section" id="fr"><div class="sh"><h2>Functional requirements</h2></div>
+<div class="card flush"><table>
+<tr><th>ID</th><th>Requirement</th><th>Use cases</th></tr>
+<tr><td>FR-01</td><td>Read every <code>apps/*/dailytask.json</code> in the registry and validate it against the <code>dailytask/1</code> schema</td><td>UC-01, UC-02, UC-07</td></tr>
+<tr><td>FR-02</td><td>Invoke only Lambdas whose tags name the standard, the app and the task; otherwise mark the task invalid</td><td>UC-07, UC-09</td></tr>
+<tr><td>FR-03</td><td>Run due tasks in parallel, each with its own deadline; one failure never stops the others</td><td>UC-10</td></tr>
+<tr><td>FR-04</td><td>Validate every result against the result schema; anything else is <code>crashed</code></td><td>UC-10</td></tr>
+<tr><td>FR-05</td><td>Run each task at most once per day per trigger; a repeat call returns the existing run</td><td>UC-03</td></tr>
+<tr><td>FR-06</td><td>Publish the run as JSON where the tab reads it, behind the existing sign-in with MFA</td><td>UC-04, UC-05</td></tr>
+<tr><td>FR-07</td><td>Keep each task's results for its <code>keep_days</code>, then delete them</td><td>UC-06</td></tr>
+<tr><td>FR-08</td><td>Reach task Lambdas in the work account through one narrow role</td><td>UC-11</td></tr>
+<tr><td>FR-09</td><td>The Mac hook invokes the runner with <code>aws lambda invoke</code>, notifies, and opens the tab; it retries while the network comes up</td><td>UC-01</td></tr>
+<tr><td>FR-10</td><td>A daily schedule invokes the runner with trigger <code>daily</code></td><td>UC-02</td></tr>
+<tr><td>FR-11</td><td>The tab shows one tile per task with status color, summary, widget data, time and duration</td><td>UC-04</td></tr>
+<tr><td>FR-12</td><td>The cost-report Lambda answers the standard event without sending its email</td><td>UC-11</td></tr>
+<tr><td>FR-13</td><td>A Terraform module writes a repo's manifest and returns the tags for its Lambdas</td><td>UC-07, UC-08</td></tr>
+</table></div></div>
+
+<div class="section" id="nfr"><div class="sh"><h2>Quality targets</h2></div>
+<div class="card flush"><table>
+<tr><th>ID</th><th>Quality</th><th>Target</th></tr>
+<tr><td>NFR-01</td><td><b>Run time</b></td><td>A morning run with the first three tasks finishes in under 60 seconds</td></tr>
+<tr><td>NFR-02</td><td><b>Cost</b></td><td>Under $1 a month for DailyTasks itself (Cost Explorer requests made by tasks counted separately)</td></tr>
+<tr><td>NFR-03</td><td><b>Idle cost</b></td><td>Nothing that bills while idle</td></tr>
+<tr><td>NFR-04</td><td><b>Privacy</b></td><td>No results reachable without sign-in with MFA; no account IDs, costs or emails in any repo</td></tr>
+<tr><td>NFR-05</td><td><b>Least privilege</b></td><td>The runner can only read the registry, invoke tagged Lambdas, and write its results folder</td></tr>
+<tr><td>NFR-06</td><td><b>No public endpoint</b></td><td>The runner has no URL; only IAM can invoke it</td></tr>
+<tr><td>NFR-07</td><td><b>Tab on a phone</b></td><td>Readable at 375 pixels wide; loads in under 2 seconds after sign-in</td></tr>
+<tr><td>NFR-08</td><td><b>Tests</b></td><td>Runner tests against real AWS: a good task, a failing task, a slow task, an untagged Lambda (refused), a bad manifest</td></tr>
+</table></div></div>
+
+<div class="section" id="accept"><div class="sh"><h2>Done means</h2></div>
+<div class="card"><ol>
+<li>Logging in to the Mac runs the tasks and opens the tab with today's tiles.</li>
+<li>The AWS costs tile shows real numbers for both accounts, and the daily cost email still arrives.</li>
+<li>The schedule produces a run on a day the Mac stays closed.</li>
+<li>A deliberately untagged Lambda named in a manifest is refused, and the test proves it.</li>
+<li>Kiro's morning report reads the run.</li>
+</ol></div></div>
+
+<div class="section" id="notcov"><div class="sh"><h2>Not in version 1</h2></div>
+<div class="card"><ul>
+<li>Run-now buttons for on-demand tasks (needs a small signed API).</li>
+<li>Alerts by text message (the cost report's SMS is still waiting on a sending number).</li>
+<li>Building BuyStock itself; it is designed in its own repo.</li>
+<li>Showing which Terraform stacks are up: that comes from local Terraform state today (Costaware's <code>minimize-cost.py</code>), not from a Lambda.</li>
+</ul></div>
+<p class="foot">Next: card 004 the AWS architecture and the Daily Tasks tab.</p></div>
+</main></div>
+<script src="cards.js"></script>
+</body></html>

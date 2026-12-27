@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>006 · The AWS costs task</title>
+<link rel="stylesheet" href="cards.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+</head><body>
+<nav class="topnav"><a class="back" href="index.html">← All cards</a><span class="title">006 · The AWS costs task</span></nav>
+<div class="hero"><div class="label">Card 006 · Design · Dec 26, 2026</div><h1>The AWS costs task: Costaware becomes DailyTaskable</h1>
+<p>The first real DailyTaskable repo. Costaware's existing cost-report Lambda learns the dailytask/1 standard and returns its numbers for a
+tile, while its daily email keeps working exactly as before.</p></div>
+<div class="layout"><aside class="toc"><h4>On this page</h4>
+<a href="#today">Today</a><a href="#change">The change</a><a href="#flow">Two callers, one Lambda</a><a href="#result">The result</a>
+<a href="#tf">Terraform</a><a href="#public">Public repo care</a><a href="#tests">Tests</a><a href="#later">Later</a></aside>
+<main class="main">
+<div class="section" id="today"><div class="sh"><h2>Today</h2></div>
+<div class="card flush"><table>
+<tr><th>Piece</th><th>Now</th></tr>
+<tr><td>Code</td><td><code>backend/costaware/cost_report.py</code>: <code>run()</code> reads Cost Explorer per account, builds a message and publishes it; <code>handler()</code> is the Lambda entry</td></tr>
+<tr><td>Deploy</td><td><code>terraform/cost-report</code> in work2: the Lambda <code>costaware-cost-report</code>, an SNS topic, a daily rule at 13:00 UTC</td></tr>
+<tr><td>Other account</td><td><code>terraform/cost-report-reader</code>: a read-only role in work</td></tr>
+<tr><td>Output</td><td>An email with yesterday, month to date and a straight-line projection per account</td></tr>
+</table></div></div>
+
+<div class="section" id="change"><div class="sh"><h2>The change</h2></div>
+<div class="card"><ol>
+<li><b><code>run()</code> gains a <code>send</code> switch.</b> The numbers are built the same way; the message is published only when <code>send</code> is true.</li>
+<li><b><code>handler()</code> checks the event.</b> <code>"standard": "dailytask/1"</code> means the runner: build the numbers, don't send, return a standard result.
+Anything else (the daily rule) behaves exactly as today.</li>
+<li><b>A small function turns the numbers into the result:</b> a table per account, a one-line summary, and <code>warn</code> when a projection passes 80% of its budget or an account couldn't be read.</li>
+<li><b>Terraform</b> adds the DailyTasks module: the tags on the Lambda, the manifest in the registry, and permission for the runner to invoke it.</li>
+</ol></div></div>
+
+<div class="section" id="flow"><div class="sh"><h2>Two callers, one Lambda</h2></div>
+<div class="diagram"><h4>The email path stays; the DailyTasks path is added</h4><div class="mermaid">
+flowchart LR
+    RULE["Daily rule&lt;br/&gt;13:00 UTC"]:::svc --> H{"handler:&lt;br/&gt;dailytask/1 event?"}:::gov
+    RUNNER["DailyTask runner"]:::core --> H
+    H -- "no" --> E["run with send on"]:::core --> SNS["SNS email&lt;br/&gt;as today"]:::svc
+    H -- "yes" --> D["run with send off"]:::core --> RES["standard result&lt;br/&gt;table and summary"]:::data
+    RES --> TAB["AWS costs tile"]:::core
+    classDef core fill:#0c2340,stroke:#e8a020,stroke-width:2px,color:#ffffff
+    classDef gov fill:#0f3460,stroke:#0073cf,stroke-width:1.5px,color:#ffffff
+    classDef svc fill:#e8eef7,stroke:#0f3460,stroke-width:1.5px,color:#0c2340
+    classDef data fill:#fff7e6,stroke:#e8a020,stroke-width:2px,color:#0c2340
+</div></div></div>
+
+<div class="section" id="result"><div class="sh"><h2>The result</h2></div>
+<div class="card"><pre class="code">{
+  "standard": "dailytask/1",
+  "status": "ok",
+  "summary": "work2 $17.66 this month, on track for $35 (budget $50). work $0.76, on track for $3 (budget $20).",
+  "widget": "table",
+  "data": {
+    "columns": ["Account", "Yesterday", "Month to date", "Projection", "Budget", "Used"],
+    "rows": [["work2", 0.41, 17.66, 35.47, 50, "71%"], ["work", 0.02, 0.76, 2.59, 20, "13%"]]
+  },
+  "notes": ["Projection is a straight line from month to date, not AWS's forecast."]
+}</pre></div>
+<div class="note">Illustrative numbers. Real figures appear only on the private tab; the Costaware repo holds the code, never the numbers.</div></div>
+
+<div class="section" id="tf"><div class="sh"><h2>Terraform (terraform/cost-report)</h2></div>
+<div class="card"><pre class="code">module "dailytask" {
+  source          = "git::ssh://git@github.com/ffjabbari/DailyTasks.git//terraform/modules/dailytaskable?ref=v1.0.0"
+  app             = "costaware"
+  repo            = "Costaware"
+  registry_bucket = var.dailytask_registry_bucket      # git-ignored terraform.tfvars
+  runner_role_arn = var.dailytask_runner_role_arn      # git-ignored terraform.tfvars
+  tasks = {
+    "aws-costs" = {
+      title      = "Today's AWS costs and budgets"
+      lambda_arn = aws_lambda_function.fn.arn
+      when       = { on = ["mac-login", "daily"] }
+      timeout    = 120
+      keep_days  = 400
+    }
+  }
+}
+# on aws_lambda_function.fn: tags = merge(existing, module.dailytask.lambda_tags["aws-costs"])</pre></div>
+<div class="note">The module also adds a resource policy so only the runner's role may invoke the Lambda for DailyTasks. The existing
+EventBridge permission stays.</div></div>
+
+<div class="section" id="public"><div class="sh"><h2>Public repo care</h2></div>
+<div class="card"><ul>
+<li>Costaware is a public repo. The registry bucket name and the runner role come from the git-ignored <code>terraform.tfvars</code>, never from committed files.</li>
+<li>No numbers, account IDs or emails in code, tests or docs; tests use made-up figures.</li>
+<li>The private module source in a public repo is fine: only Fred can apply it.</li>
+</ul></div></div>
+
+<div class="section" id="tests"><div class="sh"><h2>Tests</h2></div>
+<div class="card flush"><table>
+<tr><th>Test</th><th>Checks</th></tr>
+<tr><td>Daily rule event</td><td>Publishes the email exactly as before (the existing tests still pass)</td></tr>
+<tr><td>dailytask/1 event</td><td>Publishes nothing; returns a result that passes the result schema</td></tr>
+<tr><td>Over 80% of a budget</td><td><code>status: warn</code> and the summary says which account</td></tr>
+<tr><td>One account unreadable</td><td><code>status: warn</code>, the other account's numbers still shown</td></tr>
+<tr><td>Live, after apply</td><td>The runner invokes it in work2 and the tile shows real numbers; the next 13:00 UTC email still arrives</td></tr>
+</table></div></div>
+
+<div class="section" id="later"><div class="sh"><h2>Later</h2></div>
+<div class="card"><ul>
+<li>"Things that bill while idle" from the Costaware report as a second task (it needs no Terraform state, only AWS reads).</li>
+<li>"Stacks that are up" needs Terraform state, which today is read on the Mac; it could move to a Lambda that reads the state bucket.</li>
+<li>A daily chart of spend this month.</li>
+</ul></div>
+<p class="foot">Related: card 002 the standard, card 004 the architecture. Costaware's own docs get a short note once this is built.</p></div>
+</main></div>
+<script src="cards.js"></script>
+</body></html>

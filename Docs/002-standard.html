@@ -214,7 +214,7 @@ flowchart LR
         R["DailyTask runner"]:::core
         REG[("Registry&lt;br/&gt;apps/*")]:::data
         L2["Tagged task Lambdas"]:::svc
-        RES[("Website private bucket&lt;br/&gt;dailytasks/")]:::data
+        RES[("Website private bucket&lt;br/&gt;docs2/dailytasks/data/")]:::data
     end
     subgraph W1["work"]
         AR["dailytask-runner-access&lt;br/&gt;role"]:::gov
@@ -237,7 +237,7 @@ flowchart LR
 <tr><td>Runner role</td><td><code>s3:ListBucket</code>, <code>s3:GetObject</code></td><td>The registry, prefix <code>apps/</code></td></tr>
 <tr><td>Runner role</td><td><code>lambda:GetFunction</code>, <code>lambda:ListTags</code></td><td>Functions in us-east-1</td></tr>
 <tr><td>Runner role</td><td><code>lambda:InvokeFunction</code></td><td>Functions tagged <code>dailytask:standard = dailytask/1</code> (an IAM condition on the resource tag)</td></tr>
-<tr><td>Runner role</td><td><code>s3:PutObject</code></td><td>The website's private bucket, prefix <code>dailytasks/data/</code></td></tr>
+<tr><td>Runner role</td><td><code>s3:PutObject</code>, <code>s3:DeleteObject</code></td><td>The website's private bucket, prefix <code>docs2/dailytasks/data/</code></td></tr>
 <tr><td>Runner role</td><td><code>sts:AssumeRole</code></td><td>The one access role in work</td></tr>
 <tr><td>Access role in work</td><td><code>lambda:GetFunction</code>, <code>lambda:ListTags</code>, <code>lambda:InvokeFunction</code> (same tag condition)</td><td>Functions in work</td></tr>
 <tr><td>Each app's deploy role</td><td><code>s3:PutObject</code>, <code>s3:DeleteObject</code></td><td>Its own <code>apps/&lt;app&gt;/</code> folder</td></tr>
