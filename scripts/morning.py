@@ -91,7 +91,9 @@ def main(argv: list[str]) -> int:
     log(f"ok: {summary}")
     notify("DailyTasks", summary)
     if "--no-open" not in argv:
-        subprocess.run(["/usr/bin/open", TAB_URL], check=False)  # noqa: S603
+        chrome = Path("/Applications/Google Chrome.app")
+        cmd = ["/usr/bin/open", "-a", str(chrome), TAB_URL] if chrome.exists() else ["/usr/bin/open", TAB_URL]  # Chrome, else the default browser
+        subprocess.run(cmd, check=False)  # noqa: S603
     return 0
 
 
