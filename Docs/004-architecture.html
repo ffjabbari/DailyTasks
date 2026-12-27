@@ -72,7 +72,7 @@ sequenceDiagram
 <tr><th>Setting</th><th>Value</th><th>Why</th></tr>
 <tr><td>Runtime</td><td>Python 3.12 on Arm, 256 MB</td><td>Mostly waiting on other Lambdas</td></tr>
 <tr><td>Timeout</td><td>15 minutes</td><td>Longer than the longest task deadline (14 minutes)</td></tr>
-<tr><td>Concurrency</td><td>Reserved concurrency of 1</td><td>Two triggers at once can't run tasks twice</td></tr>
+<tr><td>Once per day per trigger</td><td>A lock object written with an S3 conditional put (only if it doesn't exist yet)</td><td>Two triggers at once can't run tasks twice. Reserved concurrency was the first idea, but the account's limit of 10 can't be reserved from.</td></tr>
 <tr><td>Invoking tasks</td><td>Synchronous invoke per task in a thread pool, with the client's read timeout set to the task's deadline</td><td>Parallel, each bounded</td></tr>
 <tr><td>Schedule</td><td>Every day at 07:30 America/Chicago</td><td>Tasks with a later <code>daily_at</code> wait for the next version's per-task schedules</td></tr>
 </table></div>
