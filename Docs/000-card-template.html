@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NNN · Card title</title>
+<link rel="stylesheet" href="cards.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+</head><body>
+<!-- Template for new cards: copy to NNN-name.html, then add a tile for it in index.html. -->
+<nav class="topnav"><a class="back" href="index.html">← All cards</a><span class="title">NNN · Card title</span></nav>
+<div class="hero"><div class="label">Card NNN · Design · date</div><h1>Card title</h1>
+<p>One or two sentences on what this card decides or explains.</p></div>
+<div class="layout"><aside class="toc"><h4>On this page</h4>
+<a href="#one">First section</a><a href="#two">Second section</a></aside>
+<main class="main">
+<div class="section" id="one"><div class="sh"><h2>First section</h2></div>
+<div class="card"><ul><li>A point.</li></ul></div>
+<div class="diagram"><h4>Diagram title</h4><div class="mermaid">
+flowchart LR
+    A(("Person")):::user --> B["Step"]:::core --> C[("Data")]:::data
+    classDef user fill:#ffffff,stroke:#0073cf,stroke-width:2px,color:#0c2340
+    classDef core fill:#0c2340,stroke:#e8a020,stroke-width:2px,color:#ffffff
+    classDef data fill:#fff7e6,stroke:#e8a020,stroke-width:2px,color:#0c2340
+</div></div></div>
+<div class="section" id="two"><div class="sh"><h2>Second section</h2></div>
+<div class="card flush"><table>
+<tr><th>Column</th><th>Column</th></tr>
+<tr><td>Value</td><td>Value</td></tr>
+</table></div>
+<div class="note">A note.</div></div>
+</main></div>
+<script src="cards.js"></script>
+</body></html>
