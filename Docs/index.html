@@ -11,7 +11,7 @@
 <div class="hero">
   <div class="label">Architecture cards</div>
   <h1>DailyTasks</h1>
-  <p>Design cards for the DailyTasks project. The idea, use cases, requirements and architecture are added here one card at a time.</p>
+  <p>One runner for every app's daily work. Each repo publishes what it needs done every day; DailyTasks finds it, runs it, and shows the results on one dashboard.</p>
 </div>
 <div class="wrap">
   <div class="info-box">
@@ -20,13 +20,14 @@
     <code>cards.css</code> and <code>cards.js</code>. Card 001 will describe the idea; design cards follow.</p>
   </div>
   <div class="cards-grid">
-    <div class="card planned">
+    <div class="card" onclick="window.location.href='001-idea.html'">
       <div class="card-number">001</div>
       <div class="card-icon">💡</div>
-      <span class="card-tag planned">Idea</span>
+      <span class="card-tag">Idea</span>
       <h2>001 · The idea</h2>
-      <p>What DailyTasks is, who uses it, and what a first version does. To be written.</p>
-      <div class="card-footer"><span class="status planned">Planned</span></div>
+      <p>Every app publishes a daily-task manifest in a <code>dailytask-</code> bucket; one runner on AWS finds and runs them, a Mac hook starts
+      it each morning, and one dashboard shows the results. First tasks: the dashboard, AWS costs, and BuyStock. Two diagrams.</p>
+      <div class="card-footer"><span class="status">Ready</span><a class="card-link" href="001-idea.html">Open →</a></div>
     </div>
   </div>
   <footer class="site">DailyTasks · working ideas, subject to change.</footer>
