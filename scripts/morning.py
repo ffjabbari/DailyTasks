@@ -6,6 +6,8 @@ dailytasks-invoke; the dead AWS keys a shell profile may export are removed so t
   python3 scripts/morning.py            once a day (does nothing if today already ran)
   python3 scripts/morning.py --force    run now even if today already ran (the runner still returns today's run)
   python3 scripts/morning.py --no-open  don't open the browser
+Optional iMessage to Fred's iPhone: put {"imessage_to": "+1..."} in ~/.dailytasks/config.json (kept off the repo). It is sent through the
+Messages app on this Mac, from Fred's own Apple ID.
 """
 
 from __future__ import annotations
@@ -38,6 +40,21 @@ def log(line: str) -> None:
 def notify(title: str, text: str) -> None:
     script = f"display notification {json.dumps(text)} with title {json.dumps(title)}"
     subprocess.run(["/usr/bin/osascript", "-e", script], check=False, capture_output=True)  # noqa: S603
+
+
+def imessage(text: str) -> None:
+    cfg = STATE / "config.json"
+    try:
+        to = json.loads(cfg.read_text()).get("imessage_to", "") if cfg.exists() else ""
+    except ValueError:
+        log("config.json is not valid JSON; no iMessage sent")
+        return
+    if not to:
+        return
+    script = ('on run argv\n tell application "Messages"\n set svc to 1st account whose service type = iMessage\n'
+              ' send (item 1 of argv) to participant (item 2 of argv) of svc\n end tell\nend run')
+    r = subprocess.run(["/usr/bin/osascript", "-e", script, text, to], check=False, capture_output=True, text=True)  # noqa: S603
+    log("imessage sent" if r.returncode == 0 else f"imessage failed: {r.stderr.strip()[:200]}")
 
 
 def wait_for_network(seconds: int = 120) -> bool:
@@ -90,6 +107,7 @@ def main(argv: list[str]) -> int:
     marker.write_text(today)
     log(f"ok: {summary}")
     notify("DailyTasks", summary)
+    imessage(f"{summary}\n{TAB_URL}")
     if "--no-open" not in argv:
         chrome = Path("/Applications/Google Chrome.app")
         cmd = ["/usr/bin/open", "-a", str(chrome), TAB_URL] if chrome.exists() else ["/usr/bin/open", TAB_URL]  # Chrome, else the default browser
