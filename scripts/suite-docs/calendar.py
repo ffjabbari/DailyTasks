@@ -107,7 +107,7 @@ GOOGLE_SYNC = [
     "Standard invitations (ICS) mean people on Google, Outlook or Apple calendars can accept DailyCalendar invites.",
 ]
 DECIDE = [
-    ("Own calendar or layer on Google", "Own store only; Google sync; both", "Both: own store, with two-way Google sync on at first"),
+    ("Own calendar or layer on Google", "Own store only; Google sync; both", "Decided by Fred (Dec 27, 2026): both. DailyCalendar's own store, and an extension of Google Calendar with two-way sync"),
     ("Sending invitations", "From DailyCalendar by SES; or through Google", "SES with standard ICS once a sending domain is verified"),
     ("Booking pages", "Version 1 or later", "Later: public forms need spam and abuse protection"),
     ("Rooms and resources", "Needed or not", "Not needed for one person"),

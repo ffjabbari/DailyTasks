@@ -1,5 +1,6 @@
-# Builds Docs/ for DailyNotes, DailyCalendar, DailyDocuments and DailyMeetings (cards 001 to 003)
+# Builds Docs/ for DailyNotes, DailyDocuments, DailyCalendar and DailyMeetings
 
-    python3 scripts/suite-docs/build.py notes calendar documents meetings
+    python3 scripts/suite-docs/build.py notes documents calendar meetings     # cards 001 to 003 and the index
+    python3 scripts/suite-docs/build45.py notes documents calendar meetings   # cards 004 and 005, added to the index
 
-Each app's content is in its own file; suite.py is card 003, the same in every repo.
+Run both, in that order. Each app has its own content file; suite.py is card 003 and integrations.py is cards 004 and 005, the same in every repo.

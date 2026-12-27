@@ -93,10 +93,10 @@ RULES = [
 ]
 
 ORDER = [
-    ("1", "DailyNotes", "The smallest app and useful alone; voice capture proves the shared voice and agent pieces; other apps will put to-dos in it"),
-    ("2", "DailyCalendar", "The hub for time; it starts the meeting flow and gives the best morning tile"),
-    ("3", "DailyDocuments", "Agendas and minutes need it; rich editing and co-editing are the most work in the UI"),
-    ("4", "DailyMeetings", "Real-time audio and video is the hardest and costs per minute; it depends on the other three"),
+    ("1", "DailyNotes", "The smallest app and useful alone; voice capture proves the shared voice and agent pieces; other apps put to-dos in it"),
+    ("2", "DailyDocuments", "Notes become documents; agendas and minutes need it; Google Docs and Drive connector"),
+    ("3", "DailyCalendar", "The hub for time: most integration events start here, so the events are designed first (card 004) and built when it arrives"),
+    ("4", "DailyMeetings", "Starts from uploaded recordings and transcripts (phase 1); its own rooms later, since live audio and video cost per minute"),
 ]
 
 COST = [
