@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>002 · The dailytask/1 standard</title>
+<link rel="stylesheet" href="cards.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+</head><body>
+<nav class="topnav"><a class="back" href="index.html">← All cards</a><span class="title">002 · The dailytask/1 standard</span></nav>
+<div class="hero"><div class="label">Card 002 · Design · Dec 26, 2026</div><h1>The dailytask/1 standard</h1>
+<p>Exactly what a repo must do to be DailyTaskable, and exactly what the DailyTask runner checks before it invokes anything: names and
+tags, the manifest, the event, the result, the statuses, permissions across the two accounts, and a Terraform module for the repetitive parts.</p></div>
+<div class="layout"><aside class="toc"><h4>On this page</h4>
+<a href="#names">Names and tags</a><a href="#manifest">Manifest schema</a><a href="#event">Event schema</a><a href="#result">Result schema</a>
+<a href="#status">Statuses</a><a href="#handler">Adding it to an existing Lambda</a><a href="#checks">What the runner checks</a><a href="#errors">Errors</a>
+<a href="#tf">Terraform module</a><a href="#access">Permissions</a><a href="#versions">Versions</a></aside>
+<main class="main">
+<div class="section" id="names"><div class="sh"><h2>Names and tags</h2></div>
+<div class="card flush"><table>
+<tr><th>Thing</th><th>Rule</th><th>Example</th></tr>
+<tr><td><b>App ID</b></td><td>Lowercase letters, digits and hyphens, starts with a letter, 2 to 20 characters</td><td><code>costaware</code></td></tr>
+<tr><td><b>Task ID</b></td><td>Same rule, 2 to 30 characters, unique within the app</td><td><code>aws-costs</code></td></tr>
+<tr><td><b>Registry</b></td><td>One private bucket in work2: <code>dailytask-registry-&lt;account id&gt;</code></td><td></td></tr>
+<tr><td><b>Manifest</b></td><td><code>apps/&lt;app&gt;/dailytask.json</code> in the registry</td><td><code>apps/costaware/dailytask.json</code></td></tr>
+<tr><td><b>Task Lambda</b></td><td>Any name, in us-east-1, in either account; new or existing</td><td>the existing cost-report Lambda</td></tr>
+<tr><td><b>Tags on the task Lambda</b></td><td><code>dailytask:standard = dailytask/1</code><br/><code>dailytask:app = &lt;app&gt;</code><br/><code>dailytask:tasks = &lt;task&gt; &lt;task&gt;</code> (space-separated, one Lambda may do several tasks)</td><td><code>dailytask:tasks = aws-costs</code></td></tr>
+</table></div>
+<div class="note">Tags, not names, mark a Lambda as a task Lambda, so existing Lambdas keep their names. Costaware cost tags
+(<code>costaware:system</code>, <code>costaware:component</code>) stay on them as on everything we deploy.</div></div>
+
+<div class="section" id="manifest"><div class="sh"><h2>Manifest schema</h2></div>
+<p style="margin-bottom:10px">JSON Schema (draft 2020-12), shortened. The full files will live in this repo as <code>schemas/manifest.json</code>,
+<code>schemas/event.json</code> and <code>schemas/result.json</code>; every DailyTaskable repo's tests validate against them.</p>
+<div class="card"><pre class="code">{
+  "$id": "dailytask/1/manifest",
+  "type": "object",
+  "required": ["standard", "app", "repo", "tasks"],
+  "additionalProperties": false,
+  "properties": {
+    "standard": { "const": "dailytask/1" },
+    "app":      { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,19}$" },
+    "repo":     { "type": "string", "maxLength": 100 },
+    "tasks": {
+      "type": "array", "minItems": 1, "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["task", "title", "lambda", "when"],
+        "additionalProperties": false,
+        "properties": {
+          "task":    { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,29}$" },
+          "title":   { "type": "string", "maxLength": 120 },
+          "lambda":  { "type": "string", "pattern": "^arn:aws:lambda:us-east-1:[0-9]{12}:function:[A-Za-z0-9_-]{1,64}$" },
+          "when": {
+            "type": "object", "required": ["on"], "additionalProperties": false,
+            "properties": {
+              "on":            { "type": "array", "minItems": 1, "items": { "enum": ["mac-login", "daily", "on-demand"] } },
+              "daily_at":      { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+              "timezone":      { "type": "string", "default": "America/Chicago" },
+              "weekdays_only": { "type": "boolean", "default": false }
+            }
+          },
+          "input":           { "type": "object", "default": {} },
+          "timeout_seconds": { "type": "integer", "minimum": 5, "maximum": 840, "default": 60 },
+          "keep_days":       { "type": "integer", "minimum": 1, "maximum": 400, "default": 30 },
+          "enabled":         { "type": "boolean", "default": true }
+        }
+      }
+    }
+  }
+}</pre></div>
+<div class="note">Rules a schema can't express, checked by the runner in code: <code>app</code> equals the folder name, task IDs are unique,
+and the Lambda's tags name this app and this task. The 840-second cap leaves the runner a minute inside Lambda's 15-minute limit.</div></div>
+
+<div class="section" id="event"><div class="sh"><h2>Event schema (runner to task Lambda)</h2></div>
+<div class="card"><pre class="code">{
+  "$id": "dailytask/1/event",
+  "type": "object",
+  "required": ["standard", "run_id", "app", "task", "trigger", "deadline", "input"],
+  "properties": {
+    "standard": { "const": "dailytask/1" },
+    "run_id":   { "type": "string" },           e.g. "2026-12-27-mac-login-7f3c"
+    "app":      { "type": "string" },
+    "task":     { "type": "string" },
+    "trigger":  { "enum": ["mac-login", "daily", "on-demand"] },
+    "deadline": { "type": "string", "format": "date-time" },
+    "input":    { "type": "object" },           copied from the manifest
+    "previous": { "type": ["object", "null"] }  this task's last result, if any
+  }
+}</pre></div>
+<div class="note"><code>previous</code> lets a task report a change ("costs up $3 since yesterday") without keeping its own history.</div></div>
+
+<div class="section" id="result"><div class="sh"><h2>Result schema (task Lambda to runner)</h2></div>
+<div class="card"><pre class="code">{
+  "$id": "dailytask/1/result",
+  "type": "object",
+  "required": ["standard", "status", "summary"],
+  "properties": {
+    "standard": { "const": "dailytask/1" },
+    "status":   { "enum": ["ok", "warn", "error"] },
+    "summary":  { "type": "string", "maxLength": 200 },   one line for the tile and the Mac notification
+    "widget":   { "enum": ["number", "table", "text", "chart"], "default": "text" },
+    "data":     { },                                       shape depends on the widget (below)
+    "links":    { "type": "array", "items": { "type": "object", "required": ["title", "url"] } },
+    "notes":    { "type": "array", "items": { "type": "string" } }
+  }
+}</pre></div>
+<div class="card flush"><table>
+<tr><th>Widget</th><th><code>data</code> shape</th><th>Example</th></tr>
+<tr><td><code>number</code></td><td><code>{"value": 17.66, "unit": "USD", "label": "work2 this month"}</code></td><td>One big number</td></tr>
+<tr><td><code>table</code></td><td><code>{"columns": [...], "rows": [[...], ...]}</code>, 200 rows at most</td><td>Costs per account; signal per stock</td></tr>
+<tr><td><code>text</code></td><td><code>{"text": "..."}</code>, plain text, 4,000 characters at most</td><td>A short report</td></tr>
+<tr><td><code>chart</code></td><td><code>{"x": [...], "series": [{"name": "...", "y": [...]}]}</code></td><td>Daily cost this month</td></tr>
+</table></div>
+<div class="note">A result must be under 256 KB, because results are kept and shown. Bigger output goes to the app's own storage and is linked.
+The tab shows <code>data</code> as data, never as HTML.</div></div>
+
+<div class="section" id="status"><div class="sh"><h2>Statuses</h2></div>
+<div class="card flush"><table>
+<tr><th>Status</th><th>Set by</th><th>Meaning</th><th>Tile</th></tr>
+<tr><td><code>ok</code></td><td>Task</td><td>Done, nothing to worry about</td><td>Green</td></tr>
+<tr><td><code>warn</code></td><td>Task</td><td>Done, but look at it (for example a budget past 80%)</td><td>Amber</td></tr>
+<tr><td><code>error</code></td><td>Task</td><td>The task ran and failed; the summary says why</td><td>Red</td></tr>
+<tr><td><code>timeout</code></td><td>Runner</td><td>No result before the deadline</td><td>Red</td></tr>
+<tr><td><code>crashed</code></td><td>Runner</td><td>The Lambda threw, or returned something that isn't a valid result</td><td>Red</td></tr>
+<tr><td><code>invalid</code></td><td>Runner</td><td>The manifest or the Lambda failed a check; not invoked</td><td>Grey, with the reason</td></tr>
+<tr><td><code>skipped</code></td><td>Runner</td><td>Disabled, not due for this trigger, or already done today</td><td>Grey</td></tr>
+</table></div></div>
+
+<div class="section" id="handler"><div class="sh"><h2>Adding it to an existing Lambda</h2></div>
+<p style="margin-bottom:10px">The cost-report Lambda is the first case: it keeps sending its daily email when its own schedule calls it, and returns a
+standard result when the runner calls it. The pattern in Python:</p>
+<div class="card"><pre class="code">def handler(event, context):
+    if isinstance(event, dict) and event.get("standard") == "dailytask/1":
+        return dailytask(event)          # the runner: return a standard result, send nothing
+    return send_daily_email(event)       # the existing behavior, unchanged
+
+def dailytask(event):
+    report = build_report()              # the same code the email uses
+    return {
+        "standard": "dailytask/1",
+        "status": "warn" if report.any_budget_over(0.8) else "ok",
+        "summary": report.one_line(),
+        "widget": "table",
+        "data": {"columns": ["Account", "Month to date", "Forecast", "Budget"], "rows": report.rows()},
+    }</pre></div></div>
+<div class="section" id="checks"><div class="sh"><h2>What the runner checks</h2></div>
+<div class="diagram"><h4>Nothing is invoked until every check passes</h4><div class="mermaid">
+flowchart LR
+    M[("apps/app/&lt;br/&gt;dailytask.json")]:::data --> T1{"valid against the&lt;br/&gt;schema, app matches&lt;br/&gt;the folder?"}:::gov
+    T1 -- "yes" --> TK["for each task"]:::core
+    TK --> T2{"enabled and due&lt;br/&gt;for this trigger,&lt;br/&gt;not done today?"}:::gov
+    T2 -- "yes" --> T3{"Lambda exists, tags&lt;br/&gt;name this standard,&lt;br/&gt;app and task?"}:::gov
+    T3 -- "yes" --> INV["invoke with the&lt;br/&gt;standard event"]:::core
+    INV --> T4{"valid result&lt;br/&gt;before the deadline?"}:::gov
+    T4 -- "yes" --> SAVE[("save the result")]:::data
+    T1 & T3 -- "no" --> INVALID["invalid,&lt;br/&gt;with the reason"]:::warn
+    T2 -- "no" --> SKIP["skipped"]:::svc
+    T4 -- "no" --> BAD["timeout or crashed"]:::warn
+    INVALID & SKIP & BAD --> SAVE
+    classDef core fill:#0c2340,stroke:#e8a020,stroke-width:2px,color:#ffffff
+    classDef gov fill:#0f3460,stroke:#0073cf,stroke-width:1.5px,color:#ffffff
+    classDef svc fill:#e8eef7,stroke:#0f3460,stroke-width:1.5px,color:#0c2340
+    classDef warn fill:#fee2e2,stroke:#b91c1c,stroke-width:1.5px,color:#7f1d1d
+    classDef data fill:#fff7e6,stroke:#e8a020,stroke-width:2px,color:#0c2340
+</div></div></div>
+
+<div class="section" id="errors"><div class="sh"><h2>Errors</h2></div>
+<div class="card flush"><table>
+<tr><th>Problem</th><th>What happens</th></tr>
+<tr><td>A manifest that doesn't parse or fails the schema</td><td>The whole app shows as <code>invalid</code> with the reason; other apps run</td></tr>
+<tr><td>One bad task in a manifest</td><td>Only that task is <code>invalid</code>; the app's other tasks run</td></tr>
+<tr><td>Lambda missing (the app's stack is down for the night)</td><td><code>invalid: lambda not deployed</code>. Expected; the tile says so plainly.</td></tr>
+<tr><td>Lambda tags don't match</td><td><code>invalid: lambda not tagged for this task</code>; nothing is invoked</td></tr>
+<tr><td>Lambda throws or returns something else</td><td><code>crashed</code>, with the first 500 characters of the error</td></tr>
+<tr><td>Slow task</td><td><code>timeout</code> at its deadline; the run finishes without it</td></tr>
+<tr><td>Can't reach the work account</td><td>Its tasks show as <code>invalid: account not reachable</code></td></tr>
+</table></div></div>
+
+<div class="section" id="tf"><div class="sh"><h2>Terraform module</h2></div>
+<p style="margin-bottom:10px">A module in this repo, <code>terraform/modules/dailytaskable</code>. A repo passes its existing Lambdas and its task list;
+the module writes the manifest and gives back the tags to put on those Lambdas. It creates no Lambdas.</p>
+<div class="card"><pre class="code">module "dailytask" {
+  source = "git::ssh://git@github.com/ffjabbari/DailyTasks.git//terraform/modules/dailytaskable?ref=v1.0.0"
+
+  app             = "costaware"
+  repo            = "Costaware"
+  registry_bucket = var.dailytask_registry_bucket        # from a git-ignored tfvars file
+  tasks = {
+    "aws-costs" = {
+      title      = "Today's AWS costs, budgets and stacks that are up"
+      lambda_arn = aws_lambda_function.cost_report.arn   # the existing Lambda
+      when       = { on = ["mac-login", "daily"], daily_at = "07:30" }
+      timeout    = 120
+      keep_days  = 400
+    }
+  }
+}
+
+resource "aws_lambda_function" "cost_report" {
+  # ... unchanged ...
+  tags = merge(local.costaware_tags, module.dailytask.lambda_tags["aws-costs"])
+}</pre></div>
+<div class="card flush"><table>
+<tr><th>The module</th><th>Detail</th></tr>
+<tr><td>Writes the manifest</td><td><code>apps/&lt;app&gt;/dailytask.json</code>, built from the same task list, so the manifest and the deployment can't drift apart</td></tr>
+<tr><td>Validates</td><td>App and task IDs, timeouts and times, before anything is written</td></tr>
+<tr><td>Returns tags</td><td><code>lambda_tags</code> per task, merged into each Lambda's own tags (one Lambda doing several tasks gets them all)</td></tr>
+<tr><td>Removes on destroy</td><td>Deleting the app's stack deletes its manifest, so the runner stops looking for it</td></tr>
+</table></div>
+<div class="note">Costaware's repo is public. The registry bucket name comes from a git-ignored settings file, so it isn't in the repo.
+A public repo pointing at this private module can be applied only by someone with access to it, which is Fred.</div></div>
+<div class="section" id="access"><div class="sh"><h2>Permissions</h2></div>
+<div class="diagram"><h4>The runner lives in work2 and reaches work through one narrow role</h4><div class="mermaid">
+flowchart LR
+    subgraph W2["work2"]
+        R["DailyTask runner"]:::core
+        REG[("Registry&lt;br/&gt;apps/*")]:::data
+        L2["Tagged task Lambdas"]:::svc
+        RES[("Website private bucket&lt;br/&gt;dailytasks/")]:::data
+    end
+    subgraph W1["work"]
+        AR["dailytask-runner-access&lt;br/&gt;role"]:::gov
+        L1["Tagged task Lambdas"]:::svc
+        DEP["work deploy role"]:::svc
+    end
+    R -- "read" --> REG
+    R -- "invoke" --> L2
+    R -- "write results" --> RES
+    R -- "assume" --> AR
+    AR -- "invoke" --> L1
+    DEP -- "write its apps' folders" --> REG
+    classDef core fill:#0c2340,stroke:#e8a020,stroke-width:2px,color:#ffffff
+    classDef gov fill:#0f3460,stroke:#0073cf,stroke-width:1.5px,color:#ffffff
+    classDef svc fill:#e8eef7,stroke:#0f3460,stroke-width:1.5px,color:#0c2340
+    classDef data fill:#fff7e6,stroke:#e8a020,stroke-width:2px,color:#0c2340
+</div></div>
+<div class="card flush"><table>
+<tr><th>Who</th><th>May</th><th>Only on</th></tr>
+<tr><td>Runner role</td><td><code>s3:ListBucket</code>, <code>s3:GetObject</code></td><td>The registry, prefix <code>apps/</code></td></tr>
+<tr><td>Runner role</td><td><code>lambda:GetFunction</code>, <code>lambda:ListTags</code></td><td>Functions in us-east-1</td></tr>
+<tr><td>Runner role</td><td><code>lambda:InvokeFunction</code></td><td>Functions tagged <code>dailytask:standard = dailytask/1</code> (an IAM condition on the resource tag)</td></tr>
+<tr><td>Runner role</td><td><code>s3:PutObject</code></td><td>The website's private bucket, prefix <code>dailytasks/data/</code></td></tr>
+<tr><td>Runner role</td><td><code>sts:AssumeRole</code></td><td>The one access role in work</td></tr>
+<tr><td>Access role in work</td><td><code>lambda:GetFunction</code>, <code>lambda:ListTags</code>, <code>lambda:InvokeFunction</code> (same tag condition)</td><td>Functions in work</td></tr>
+<tr><td>Each app's deploy role</td><td><code>s3:PutObject</code>, <code>s3:DeleteObject</code></td><td>Its own <code>apps/&lt;app&gt;/</code> folder</td></tr>
+</table></div>
+<div class="note">The tag condition means the runner can't invoke a Lambda that wasn't marked for DailyTasks, even if a manifest names it.
+Lambda's support for resource-tag conditions on invoke is to be confirmed with a deny test in the build.</div></div>
+
+<div class="section" id="versions"><div class="sh"><h2>Versions</h2></div>
+<div class="card"><ul>
+<li>Every manifest, event, result and tag says <code>dailytask/1</code>.</li>
+<li>Within version 1, changes only add optional fields. The runner and the tasks ignore fields they don't know.</li>
+<li>A breaking change becomes <code>dailytask/2</code>. The runner then supports both until every repo has moved, and the tab marks apps still on <code>/1</code>.</li>
+<li>The Terraform module is tagged (<code>v1.0.0</code>), so each repo upgrades when it chooses.</li>
+</ul></div>
+<p class="foot">Next: card 003 use cases and requirements, card 004 the AWS architecture and the Daily Tasks tab, card 005 the Mac hook, card 006 the cost-report change.</p></div>
+</main></div>
+<script src="cards.js"></script>
+</body></html>
