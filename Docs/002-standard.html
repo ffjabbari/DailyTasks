@@ -175,10 +175,10 @@ flowchart LR
 </table></div></div>
 
 <div class="section" id="tf"><div class="sh"><h2>Terraform module</h2></div>
-<p style="margin-bottom:10px">A module in this repo, <code>terraform/modules/dailytaskable</code>. A repo passes its existing Lambdas and its task list;
+<p style="margin-bottom:10px">A module in this repo, <code>terraform/modules/dailytaskable</code>. A repo passes its existing Lambdas' names and its task list;
 the module writes the manifest and gives back the tags to put on those Lambdas. It creates no Lambdas.</p>
 <div class="card"><pre class="code">module "dailytask" {
-  source = "git::ssh://git@github.com/ffjabbari/DailyTasks.git//terraform/modules/dailytaskable?ref=v1.0.0"
+  source = "git::ssh://git@github.com/ffjabbari/DailyTasks.git//terraform/modules/dailytaskable?ref=v1.0.1"
 
   app             = "costaware"
   repo            = "Costaware"
@@ -186,7 +186,7 @@ the module writes the manifest and gives back the tags to put on those Lambdas. 
   tasks = {
     "aws-costs" = {
       title      = "Today's AWS costs, budgets and stacks that are up"
-      lambda_arn = aws_lambda_function.cost_report.arn   # the existing Lambda
+      lambda_name = "costaware-cost-report"            # the existing Lambda, by name (an ARN would make a cycle)
       when       = { on = ["mac-login", "daily"], daily_at = "07:30" }
       timeout    = 120
       keep_days  = 400

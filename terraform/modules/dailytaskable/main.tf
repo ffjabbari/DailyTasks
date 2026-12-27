@@ -7,7 +7,12 @@ terraform {
   }
 }
 
+data "aws_caller_identity" "me" {}
+
 locals {
+  # The function name, not its ARN, comes in, so a repo can tag its Lambda with lambda_tags without a dependency cycle.
+  arn = { for id, t in var.tasks : id => "arn:aws:lambda:us-east-1:${data.aws_caller_identity.me.account_id}:function:${t.lambda_name}" }
+
   manifest = {
     standard = "dailytask/1"
     app      = var.app
@@ -16,7 +21,7 @@ locals {
       {
         task            = id
         title           = t.title
-        lambda          = t.lambda_arn
+        lambda          = local.arn[id]
         when            = { for k, v in t.when : k => v if v != null }
         input           = t.input
         timeout_seconds = t.timeout
@@ -27,12 +32,12 @@ locals {
   }
 
   # One Lambda may do several tasks: its dailytask:tasks tag lists them all.
-  tasks_by_lambda = { for arn in distinct([for t in var.tasks : t.lambda_arn]) : arn => sort([for id, t in var.tasks : id if t.lambda_arn == arn]) }
+  tasks_by_lambda = { for n in distinct([for t in var.tasks : t.lambda_name]) : n => sort([for id, t in var.tasks : id if t.lambda_name == n]) }
 
   lambda_tags = { for id, t in var.tasks : id => {
     "dailytask:standard" = "dailytask/1"
     "dailytask:app"      = var.app
-    "dailytask:tasks"    = join(" ", local.tasks_by_lambda[t.lambda_arn])
+    "dailytask:tasks"    = join(" ", local.tasks_by_lambda[t.lambda_name])
   } }
 }
 

@@ -60,15 +60,14 @@ flowchart LR
 
 <div class="section" id="tf"><div class="sh"><h2>Terraform (terraform/cost-report)</h2></div>
 <div class="card"><pre class="code">module "dailytask" {
-  source          = "git::ssh://git@github.com/ffjabbari/DailyTasks.git//terraform/modules/dailytaskable?ref=v1.0.0"
+  source          = "git::ssh://git@github.com/ffjabbari/DailyTasks.git//terraform/modules/dailytaskable?ref=v1.0.1"
   app             = "costaware"
   repo            = "Costaware"
   registry_bucket = var.dailytask_registry_bucket      # git-ignored terraform.tfvars
-  runner_role_arn = var.dailytask_runner_role_arn      # git-ignored terraform.tfvars
   tasks = {
     "aws-costs" = {
       title      = "Today's AWS costs and budgets"
-      lambda_arn = aws_lambda_function.fn.arn
+      lambda_name = "costaware-cost-report"
       when       = { on = ["mac-login", "daily"] }
       timeout    = 120
       keep_days  = 400
@@ -76,8 +75,8 @@ flowchart LR
   }
 }
 # on aws_lambda_function.fn: tags = merge(existing, module.dailytask.lambda_tags["aws-costs"])</pre></div>
-<div class="note">The module also adds a resource policy so only the runner's role may invoke the Lambda for DailyTasks. The existing
-EventBridge permission stays.</div></div>
+<div class="note">Same account, so no resource policy is needed: the runner's own role may invoke only Lambdas tagged <code>dailytask/1</code>.
+The existing EventBridge permission stays.</div></div>
 
 <div class="section" id="public"><div class="sh"><h2>Public repo care</h2></div>
 <div class="card"><ul>
