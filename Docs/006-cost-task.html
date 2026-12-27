@@ -82,7 +82,7 @@ The existing EventBridge permission stays.</div></div>
 <div class="card"><ul>
 <li>Costaware is a public repo. The registry bucket name and the runner role come from the git-ignored <code>terraform.tfvars</code>, never from committed files.</li>
 <li>No numbers, account IDs or emails in code, tests or docs; tests use made-up figures.</li>
-<li>The private module source in a public repo is fine: only Fred can apply it.</li>
+<li>Costaware keeps its own copy of the module (<code>terraform/modules/dailytaskable</code>, v1.0.1), so the public repo doesn't name the private DailyTasks repo and anyone can apply it.</li>
 </ul></div></div>
 
 <div class="section" id="tests"><div class="sh"><h2>Tests</h2></div>
