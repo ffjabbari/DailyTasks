@@ -83,6 +83,13 @@ resource "aws_s3_bucket_policy" "registry" {
   })
 }
 
+# ---------- The daily-suite event bus (shared by every Daily app; Docs/003 of each Daily repo) ----------
+
+resource "aws_cloudwatch_event_bus" "suite" {
+  name = "daily-suite"
+  tags = { "costaware:component" = "event-bus" }
+}
+
 # ---------- Runner ----------
 
 data "archive_file" "runner" {
@@ -122,6 +129,7 @@ resource "aws_iam_role_policy" "runner" {
         Resource = "arn:aws:lambda:us-east-1:${local.account}:function:*",
       Condition = { StringEquals = { "aws:ResourceTag/dailytask:standard" = "dailytask/1" } } },
       { Sid = "Logs", Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.runner.arn}:*" },
+      { Sid = "SuiteEvents", Effect = "Allow", Action = "events:PutEvents", Resource = aws_cloudwatch_event_bus.suite.arn },
     ]
   })
 }
@@ -149,6 +157,7 @@ resource "aws_lambda_function" "runner" {
       RESULTS_BUCKET  = var.results_bucket
       RESULTS_PREFIX  = local.results_prefix
       ACCOUNT_ROLES   = jsonencode(var.account_roles)
+      BUS_NAME        = aws_cloudwatch_event_bus.suite.name
     }
   }
   depends_on = [aws_cloudwatch_log_group.runner]

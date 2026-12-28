@@ -113,8 +113,10 @@ def is_due(task: dict, trigger: str, local_day: date) -> tuple[bool, str]:
 
 
 class Runner:
-    def __init__(self, settings: Settings, store: Store, functions: Functions, now=lambda: datetime.now(UTC), workers: int = 8, grace: float = 10):
+    def __init__(self, settings: Settings, store: Store, functions: Functions, now=lambda: datetime.now(UTC), workers: int = 8, grace: float = 10,
+                 events=None):
         self.s, self.store, self.fn, self.now, self.workers, self.grace = settings, store, functions, now, workers, grace
+        self.events = events  # list of daily-event/1 dicts -> None; None: no events (tests, or no bus configured)
 
     def _key(self, *parts: str) -> str:
         return self.s.results_prefix + "/".join(parts)
@@ -224,7 +226,26 @@ class Runner:
         self.store.put_json(self.s.results_bucket, run_key, doc)
         self.store.put_json(self.s.results_bucket, self._key("latest.json"), doc)
         self._update_index(doc, day, keep)
+        self._publish(doc)
         return {"run_id": run.run_id, "summary": run.summary(), "counts": run.counts(), "repeat": False, "run": doc}
+
+    def _publish(self, doc: dict) -> None:
+        """Suite events (Docs/003 and the Daily apps' card 004): one per warning task (IU-40) and one for the run. Best effort."""
+        if not self.events:
+            return
+        base = {"spec": "daily-event/1", "source": "dailytasks", "time": doc["finished"], "user": "fred", "origin": "suite", "correlation_id": doc["run_id"]}
+        out = [{**base, "id": f"evt-{doc['run_id']}-run", "type": "dailytask.run.finished", "subject": f"dailytasks:run:{doc['run_id']}",
+                "data": {"summary": doc["summary"], "counts": doc["counts"], "day": doc["day"], "trigger": doc["trigger"]}}]
+        for t in doc["tasks"]:
+            if t["status"] in ("warn", "error", "timeout", "crashed"):
+                out.append({**base, "id": f"evt-{doc['run_id']}-{t['app']}-{t['task']}", "type": "dailytask.task.warn",
+                            "subject": f"dailytasks:task:{t['app']}/{t['task']}",
+                            "data": {"app": t["app"], "task": t["task"], "title": t["title"], "status": t["status"],
+                                     "summary": ((t.get("result") or {}).get("summary") or t.get("reason") or "")[:300]}})
+        try:
+            self.events(out)
+        except Exception:  # noqa: BLE001, S110 - events are extra: a bus problem must not fail the morning run
+            pass
 
     def _update_index(self, doc: dict, day: date, keep_days: int) -> None:
         key = self._key("index.json")
@@ -329,4 +350,11 @@ def handler(event, context):  # Lambda entry point
 
     trigger = (event or {}).get("trigger", "daily")
     settings = Settings(os.environ["REGISTRY_BUCKET"], os.environ["RESULTS_BUCKET"], os.environ.get("RESULTS_PREFIX", "docs2/dailytasks/data/"))
-    return Runner(settings, S3Store(boto3.client("s3")), LambdaFunctions(_client_factory())).run(trigger)
+    bus = os.environ.get("BUS_NAME")
+
+    def send(events):
+        c = boto3.client("events")
+        for i in range(0, len(events), 10):
+            c.put_events(Entries=[{"EventBusName": bus, "Source": "dailytasks", "DetailType": e["type"], "Detail": json.dumps(e)} for e in events[i:i + 10]])
+
+    return Runner(settings, S3Store(boto3.client("s3")), LambdaFunctions(_client_factory()), events=send if bus else None).run(trigger)

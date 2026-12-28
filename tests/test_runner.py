@@ -241,6 +241,35 @@ def test_old_runs_are_pruned_by_keep_days(world):
     assert [r["day"] for r in index["runs"]][0] == "2026-12-28"
 
 
+def test_runner_sends_suite_events_for_warnings_and_the_run(world):
+    store, fns, _, clock = world
+
+    def warn(event, timeout):
+        return {"standard": "dailytask/1", "status": "warn", "summary": "work2 at 85% of budget"}
+
+    fns.add("w", warn, tasks="t1")
+    fns.add("g", ok, tasks="t2")
+    put_manifest(store, "demo", manifest("demo", task("t1", "w"), task("t2", "g")))
+    sent = []
+    Runner(Settings("registry", "results"), store, fns, now=lambda: clock["now"], events=sent.extend).run("mac-login")
+    types = [e["type"] for e in sent]
+    assert types == ["dailytask.run.finished", "dailytask.task.warn"]
+    w = sent[1]
+    assert w["data"]["title"] == "Task t1" and w["data"]["summary"] == "work2 at 85% of budget" and w["spec"] == "daily-event/1"
+
+
+def test_a_failing_bus_does_not_fail_the_run(world):
+    store, fns, _, clock = world
+    fns.add("demo-fn", ok)
+    put_manifest(store, "demo", manifest("demo", task("t1", "demo-fn")))
+
+    def broken(events):
+        raise RuntimeError("bus down")
+
+    out = Runner(Settings("registry", "results"), store, fns, now=lambda: clock["now"], events=broken).run("mac-login")
+    assert out["counts"] == {"ok": 1}
+
+
 def test_unknown_trigger_is_refused(world):
     _, _, runner, _ = world
     with pytest.raises(ValueError):
