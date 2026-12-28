@@ -5,4 +5,6 @@
 
     python3 scripts/suite-docs/build6.py notes documents calendar meetings    # card 006, the comparison with Google and Microsoft
 
-Run all three, in that order. Each app has its own content file; suite.py is card 003 and integrations.py is cards 004 and 005, the same in every repo.
+    python3 scripts/suite-docs/build78.py                                      # DailyNotes cards 007 and 008
+
+Run them in that order. Each app has its own content file; suite.py is card 003 and integrations.py is cards 004 and 005, the same in every repo.
