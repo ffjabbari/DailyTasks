@@ -56,7 +56,7 @@ export default function App() {
   return (
     <>
       <nav className="topnav">
-        <a href="/">← FFJ Consulting</a><span className="title">Daily Tasks</span><a href="/docs2/">Docs2</a>
+        <a href="/">← FFJ Consulting</a><span className="title">Daily Tasks</span><a href="/docs2/">Private home</a>
       </nav>
       <header className="hero">
         <div className="label">Private · signed in</div>

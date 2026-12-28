@@ -15,3 +15,5 @@ build/
 dashboard/node_modules/
 dashboard/dist/
 publish.env
+publish-public.env
+public-suite/
