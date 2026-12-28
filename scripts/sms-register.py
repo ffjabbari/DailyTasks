@@ -2,7 +2,7 @@
   SMS_TAX_ID=<EIN> python3 scripts/sms-register.py            print the fields (EIN masked)
   SMS_TAX_ID=<EIN> python3 scripts/sms-register.py --submit   create, fill, attach the opt-in image, request a number, submit
 The EIN comes from the environment, never a file. Never use an SSN: carriers verify against business records (Dec 2026 denial).
-If the opt-in image is still processing, wait a minute and finish with the steps in Docs/005-mac-hook.html notes."""
+The opt-in image takes about a minute to process; if attaching it fails, wait and attach it, then request the number and submit."""
 import os
 import sys
 
