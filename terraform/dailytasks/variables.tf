@@ -20,3 +20,8 @@ variable "account_roles" {
   type        = map(string)
   default     = {}
 }
+
+variable "contact_form_role_arn" {
+  description = "The website contact form Lambda's role in the work account (may put contact.message.received on the suite bus). Set in terraform.tfvars."
+  type        = string
+}

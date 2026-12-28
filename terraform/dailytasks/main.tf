@@ -90,6 +90,22 @@ resource "aws_cloudwatch_event_bus" "suite" {
   tags = { "costaware:component" = "event-bus" }
 }
 
+# The website's contact form runs in the work account; it may put only contact.message.received events on the suite bus.
+resource "aws_cloudwatch_event_bus_policy" "suite" {
+  event_bus_name = aws_cloudwatch_event_bus.suite.name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "WebsiteContactForm"
+      Effect    = "Allow"
+      Principal = { AWS = var.contact_form_role_arn }
+      Action    = "events:PutEvents"
+      Resource  = aws_cloudwatch_event_bus.suite.arn
+      Condition = { StringEquals = { "events:detail-type" = "contact.message.received", "events:source" = "website" } }
+    }]
+  })
+}
+
 # ---------- Runner ----------
 
 data "archive_file" "runner" {
