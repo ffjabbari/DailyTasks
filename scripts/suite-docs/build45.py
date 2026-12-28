@@ -1,5 +1,5 @@
 """Adds card 004 (integration use cases) and card 005 (connectors) to each Daily app, and their tiles to the index."""
-import importlib.util, pathlib, re, sys
+import importlib.util, pathlib, sys
 
 HERE = pathlib.Path(__file__).parent
 sys.path.insert(0, str(HERE))
@@ -50,7 +50,7 @@ def card_004(a):
     recv = [r for r in I.ROWS if short in targets(r) and r[1] != short]
     p1 = sum(1 for r in sent + recv if r[7] == "P1")
     s = [
-        ("idea", "The idea", f'<div class="say"><b>Fred\'s rule</b>Every feature of any Daily app is connected to the other apps\' features. '
+        ("idea", "The idea", '<div class="say"><b>Fred\'s rule</b>Every feature of any Daily app is connected to the other apps\' features. '
          "The apps send events to each other, and using one app creates a component in another app when it applies.</div>\n"
          + B.ul([f"{a.NAME} sends {len(sent)} kinds of events and receives {len(recv)}; {p1} of them are in phase 1 (start small, near-zero cost).",
                  "P1 is the first, low-cost version; P2 next; P3 later.", "The full catalog for the whole suite is at the bottom, the same in every Daily repo."])),
