@@ -15,6 +15,10 @@ CLS = """    classDef user fill:#ffffff,stroke:#0073cf,stroke-width:2px,color:#0
 PILL = {"Keep": '<span class="pill lean">Keep</span>', "Later": '<span class="pill open">Later</span>', "Decide": '<span class="pill">Decide</span>'}
 
 
+def modes():
+    return load("modes")
+
+
 def load(name):
     spec = importlib.util.spec_from_file_location(name, HERE / f"{name}.py")
     m = importlib.util.module_from_spec(spec)
@@ -77,6 +81,8 @@ def card_001(a):
         ("google", f"What {a.GOOGLE} does today", table(["Area", f"What {a.GOOGLE} does"], a.GOOGLE_FEATURES)
          + '<div class="note">From the public product. Everything here is in version 1\'s scope to match, unless card 002 says Later.</div>\n'),
         ("superset", "What we add: the agentic superset", table(["Capability", "What the agent does"], a.SUPERSET)),
+        ("v1", "Version 1: wrap first", ul(modes().V1[a.NAME]) + '<div class="note">Wrap: Google or Microsoft does it and we connect. '
+         "Own: we do it. Each feature's mode is a setting (card 003), so a function can move from Wrap to Own later.</div>\n"),
         ("talk", "Voice and text", ul(a.VOICE) + '<div class="note">Every action works by voice or text, through the same agent and the same checks. '
          "Voice uses Amazon Transcribe and Polly; no audio is kept unless the app's purpose is to keep it (card 002 says where).</div>\n"),
         ("agents", "The agents", table(["Agent", "Job", "Acts on its own?"], a.AGENTS)),
@@ -99,12 +105,15 @@ def card_001(a):
 def card_002(a):
     groups = []
     for gid, gtitle, rows in a.USE_CASES:
-        groups.append((gid, gtitle, table(["ID", "Use case", "What happens", "Google has it?", "Version 1"], rows)))
+        M = modes().MODE
+        rows = [(*r[:4], M.get(r[0], ""), r[4]) for r in rows]
+        groups.append((gid, gtitle, table(["ID", "Use case", "What happens", "Google has it?", "Mode", "Version 1"], rows)))
     keep = sum(1 for _, _, rows in a.USE_CASES for r in rows if r[-1] == "Keep")
     total = sum(len(rows) for _, _, rows in a.USE_CASES)
     head = [("how", "How to read this", ul([
         "Google has it? says whether " + a.GOOGLE + " does this today (Yes, Partly or No). No means it is part of the agentic superset.",
         "Version 1 is my proposal for what to build first: Keep, Later, or Decide (Fred chooses).",
+        "!Mode: <b>Wrap</b> (Google or Microsoft does it; we connect), <b>Own</b> (we do it), <b>Both</b> (theirs with ours on top). It is a setting and can change later.",
         f"Proposed now: {keep} of {total} use cases kept for version 1.",
         "IDs are stable so requirements and tests can trace to them.",
     ]))]
@@ -122,7 +131,9 @@ def card_003(s):
         ("meeting", "One meeting, across the suite", diagram("A meeting from booking to follow-up", s.MEETING)),
         ("a2a", "Agents talking to agents", ul(s.A2A)),
         ("owner", "Who owns what", table(["Data", "Owned by", "Others may"], s.OWNER)),
-        ("rules", "Rules every Daily app follows", ul(s.RULES, ordered=True)),
+        ("rules", "Rules every Daily app follows", ul([modes().WRAP_RULE] + s.RULES, ordered=True)),
+        ("config", "Configured, not coded", ul(modes().CONFIG_INTRO) + diagram("Changing what an app does, without a deploy", modes().CONFIG_FLOW)
+         + f'<div class="card"><b>Example settings (SSM Parameter Store)</b><pre class="code">{e(modes().CONFIG_TREE)}</pre></div>\n'),
         ("order", "Build order", table(["#", "App", "Why this order"], s.ORDER)),
         ("cost", "Cost", ul(s.COST)),
     ]

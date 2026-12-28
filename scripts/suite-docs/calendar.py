@@ -58,7 +58,7 @@ ARCH = """flowchart LR
     DT["dailytask-dailycalendar-<br/>today"]:::core --> DDB"""
 ARCH_PARTS = [
     ("App", "React on S3 and CloudFront, under the private area of the website; day, week, month and agenda views", "Same sign-in as the suite"),
-    ("Events", "DynamoDB on demand; repeating events stored as rules (RFC 5545) and expanded when read", "Same standard as every calendar"),
+    ("Events", "In Google Calendar (Wrap); DailyCalendar keeps a synced copy and index in DynamoDB, repeat rules in the RFC 5545 standard", "One view across vendors"),
     ("Invitations", "Amazon SES sending standard calendar invitations (ICS) by email", "Works with people on any calendar"),
     ("Reminders", "EventBridge Scheduler; \"starting soon\" events to the suite", "Exact times, no polling"),
     ("Sync", "Google Calendar API, two-way, optional", "Fred can keep using Google while version 1 grows"),

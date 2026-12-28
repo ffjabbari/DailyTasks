@@ -7,7 +7,7 @@ SAY = ("DailyDocuments is a superset of what Google Docs does, but an agentic AI
 TILE_001 = "Google Docs' features plus a writing agent that drafts, edits, cites and summarizes; the AWS architecture; daily tasks; connections."
 ONE_MINUTE = [
     "Say \"draft a one-page proposal for Bill from my notes and last meeting\" and get a first draft with its sources linked.",
-    "Ask for changes in plain words: \"make the second section shorter and friendlier\"; every change is a tracked suggestion Fred accepts or rejects.",
+    "Ask for changes in plain words: \"make the second section shorter and friendlier\"; the change is proposed for Fred to accept, never made silently.",
     "Agendas and minutes are created for meetings automatically, in the same format every time.",
     "The morning tile shows documents waiting for Fred's review and comments that need an answer.",
 ]
@@ -21,7 +21,7 @@ GOOGLE_FEATURES = [
 ]
 SUPERSET = [
     ("Draft from your own material", "Builds a draft from chosen notes, meetings and documents, with a citation for every borrowed fact"),
-    ("Edit by instruction", "Rewrites, shortens, restructures or changes tone as tracked suggestions, never silently"),
+    ("Edit by instruction", "Rewrites, shortens, restructures or changes tone, never silently: as a comment with the proposed text or a copy to compare (Wrap), tracked suggestions with our own editor (Own, later)"),
     ("Fact and source check", "Flags sentences that don't match their sources, and numbers that changed since the source"),
     ("Ask the document", "Questions about one document or all of them, answered with citations"),
     ("Living templates", "Agenda, minutes, proposal and status templates the agent fills in"),
@@ -36,7 +36,7 @@ VOICE = [
     "\"Read me the comments that need me.\"",
 ]
 AGENTS = [
-    ("Documents agent (LangGraph)", "Drafts, edits as suggestions, answers questions, checks facts", "Writes drafts and suggestions; Fred accepts changes; asks before sharing"),
+    ("Documents agent (LangGraph)", "Drafts, proposes edits, answers questions, checks facts", "Writes drafts and proposals; Fred accepts changes; asks before sharing"),
     ("Reviewer (daily task)", "Morning: documents waiting, comments for Fred, stale drafts", "Read only"),
     ("Scribe", "Creates agendas and minutes for DailyMeetings and DailyCalendar", "Creates new documents; shares only with Fred's yes"),
 ]
@@ -57,9 +57,9 @@ ARCH = """flowchart LR
     AG -- "A2A" --> OTHER["Other Daily agents"]:::ext
     DT["dailytask-dailydocuments-<br/>review"]:::core --> DDB"""
 ARCH_PARTS = [
-    ("Editor", "React with an open-source rich text editor (for example Tiptap on ProseMirror) and a shared editing model (Yjs)", "Proven building blocks for co-editing"),
-    ("Live editing", "API Gateway WebSocket and Lambda relaying edits; the document saved to S3", "Per use; co-editing only when someone else joins"),
-    ("Documents", "S3, one object per version, versioning on", "Cheap history and restore"),
+    ("Editor", "Version 1: Google Docs itself (Wrap). Later, by configuration: our own editor (Tiptap and Yjs) if it proves better", "Use what works"),
+    ("Live editing", "Google Docs in version 1; API Gateway WebSocket with our own editor later", "Nothing to build at first"),
+    ("Documents", "In Google Docs (Wrap); DailyDocuments keeps links, versions it has seen, templates and citations in S3", "Fred keeps using Docs"),
     ("Metadata", "DynamoDB: title, owner, sharing, comments, suggestions", "Fast lists and permission checks"),
     ("Search", "S3 Vectors with Titan embeddings", "Ask across all documents"),
     ("Export", "Markdown, PDF and Word from a Lambda", "Leave any time"),
@@ -106,15 +106,15 @@ GOOGLE_SYNC = [
 ]
 DECIDE = [
     ("Co-editing with others in version 1", "Single user; or real-time co-editing", "Single user first; co-editing later (it is most of the work)"),
-    ("Editor", "Build on Tiptap and Yjs; or a simpler Markdown editor", "Tiptap and Yjs: closest to Docs, open source"),
-    ("Storage", "Own S3; or keep files in Google Drive", "Own S3, with import and export"),
+    ("Editor", "Google Docs (Wrap); or our own (Own)", "Decided (Dec 27, 2026): Wrap first, Google Docs; our own editor later only if better"),
+    ("Storage", "Own S3; or keep files in Google Drive", "Decided: documents stay in Google Drive; DailyDocuments keeps links and an index"),
     ("Sheets and slides", "In scope; or other repos later", "Other repos later (DailySheets, DailySlides) if wanted"),
 ]
 NEXT = [
     "Fred picks Keep, Later or Decide for each use case in card 002.",
     "A spike on the editor and suggestions mode, then requirements and data model; third in the suite build order.",
 ]
-SEQ_TITLE = "Editing by instruction, as suggestions"
+SEQ_TITLE = "Editing by instruction, proposed not imposed"
 SEQ = """sequenceDiagram
     autonumber
     participant F as Fred
@@ -126,8 +126,8 @@ SEQ = """sequenceDiagram
     A->>B: rewrite it, same facts, half the length
     B-->>A: new text
     A->>A: never-change check, names, numbers, dates
-    A->>S: save as a tracked suggestion by the agent
-    A-->>F: suggestion ready, accept or reject
+    A->>S: add a comment with the proposed text (Wrap mode)
+    A-->>F: proposal ready in the document, accept or reject
 """
 USE_CASES = [
     ("write", "Writing", [
@@ -146,7 +146,7 @@ USE_CASES = [
     ]),
     ("agent", "The agent", [
         ("UC-D11", "Draft from my material", "From notes, meetings and documents, with citations", "Partly", "Keep"),
-        ("UC-D12", "Edit by instruction", "As tracked suggestions", "Partly", "Keep"),
+        ("UC-D12", "Edit by instruction", "Proposed as a comment or a copy (Wrap); tracked suggestions with our own editor (Own, later)", "Partly", "Keep"),
         ("UC-D13", "Fact and source check", "Flags sentences that don't match their sources", "No", "Later"),
         ("UC-D14", "Ask the document or all documents", "Answers with citations", "Partly", "Keep"),
         ("UC-D15", "What changed since I last read it", "Summary of changes and comments for Fred", "No", "Later"),

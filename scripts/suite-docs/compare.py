@@ -71,7 +71,7 @@ PER_APP = {
         ("Rich documents", "Docs: yes, free", "Word on the web free; desktop with Personal", "Yes, simpler at first"),
         ("Real-time co-editing", "Yes", "Yes", "Later (single user first)"),
         ("AI writing help", "Gemini in Docs (AI Pro)", "Copilot in Word (Personal)", "Drafts from your own notes and meetings, with a citation for each borrowed fact"),
-        ("Edits as suggestions", "Suggesting mode; Gemini rewrites in place", "Track changes; Copilot rewrites in place", "Every agent change is a tracked suggestion with a never-change check"),
+        ("Agent edits", "Suggesting mode; Gemini rewrites in place", "Track changes; Copilot rewrites in place", "Every agent change is proposed (a comment or a copy in Google Docs), with a never-change check on names, numbers and dates"),
         ("Agendas and minutes", "Templates; Meet notes Doc (AI Pro)", "Templates; Teams recap", "Created by events from calendar and meetings (IU-11, IU-12, IU-20)"),
         ("Open to other apps", "Docs and Drive APIs", "Graph files API, Word add-ins", "Linked both ways to Google Docs and Word"),
     ],
