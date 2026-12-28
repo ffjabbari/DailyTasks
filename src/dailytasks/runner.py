@@ -191,7 +191,7 @@ class Runner:
         if not self.store.put_json(self.s.results_bucket, lock_key, {"started": iso(started)}, only_if_new=True):
             try:
                 done = self.store.get_json(self.s.results_bucket, run_key)
-                return {"run_id": done["run_id"], "summary": done["summary"], "repeat": True}
+                return {"run_id": done["run_id"], "summary": done["summary"], "repeat": True, "run": done}
             except Exception:  # noqa: BLE001 - locked but not written yet: another run is in progress
                 return {"run_id": None, "summary": f"DailyTasks {day} ({trigger}): a run is already in progress", "repeat": True}
 
@@ -224,7 +224,7 @@ class Runner:
         self.store.put_json(self.s.results_bucket, run_key, doc)
         self.store.put_json(self.s.results_bucket, self._key("latest.json"), doc)
         self._update_index(doc, day, keep)
-        return {"run_id": run.run_id, "summary": run.summary(), "counts": run.counts(), "repeat": False}
+        return {"run_id": run.run_id, "summary": run.summary(), "counts": run.counts(), "repeat": False, "run": doc}
 
     def _update_index(self, doc: dict, day: date, keep_days: int) -> None:
         key = self._key("index.json")

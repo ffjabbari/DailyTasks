@@ -34,4 +34,5 @@ ignore = ["S101"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S105", "S106", "E501", "B023"]
 "scripts/build_public_suite.py" = ["E501"]
+"scripts/morning.py" = ["E501"]
 "scripts/suite-docs/*" = ["E501", "E401", "E741", "I001", "S"]  # generators of HTML text: long content lines

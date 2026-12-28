@@ -103,6 +103,7 @@ def test_second_call_same_day_does_not_run_tasks_again(world):
     first = runner.run("mac-login")
     second = runner.run("mac-login")
     assert second["repeat"] and second["run_id"] == first["run_id"] and len(fns.calls) == 1
+    assert first["run"]["tasks"][0]["result"]["summary"] == "done t1" and second["run"]["run_id"] == first["run_id"]
 
 
 def test_daily_and_mac_login_are_separate_runs(world):
