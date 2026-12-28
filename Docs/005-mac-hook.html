@@ -6,9 +6,9 @@
 </head><body>
 <nav class="topnav"><a class="back" href="index.html">← All cards</a><span class="title">005 · The Mac hook</span></nav>
 <div class="hero"><div class="label">Card 005 · Design · Dec 26, 2026</div><h1>The Mac hook (daily task 1)</h1>
-<p>A macOS LaunchAgent that starts the morning run when Fred logs in, tells him how it went, and opens the Daily Tasks tab.</p></div>
+<p>A macOS LaunchAgent that starts the morning run when Fred logs in, tells him how it went on the Mac and on his iPhone, and opens the Daily Tasks tab in Chrome.</p></div>
 <div class="layout"><aside class="toc"><h4>On this page</h4>
-<a href="#what">What it is</a><a href="#flow">What it does</a><a href="#files">Files</a><a href="#creds">Credentials</a>
+<a href="#what">What it is</a><a href="#messages">The messages you get</a><a href="#flow">What it does</a><a href="#files">Files</a><a href="#creds">Credentials</a>
 <a href="#install">Install and remove</a><a href="#fail">When things go wrong</a><a href="#kiro">Kiro's part</a></aside>
 <main class="main">
 <div class="section" id="what"><div class="sh"><h2>What it is</h2></div>
@@ -19,6 +19,17 @@
 <li>This is not a Kiro hook. It works whether or not Kiro is open.</li>
 </ul></div></div>
 
+<div class="section" id="messages"><div class="sh"><h2>The messages you get</h2></div>
+<div class="card flush"><table>
+<tr><th>Message</th><th>Where</th><th>Sent by</th><th>When</th></tr>
+<tr><td><b>Notification</b></td><td>The Mac</td><td>The hook, through Notification Center</td><td>After each morning run</td></tr>
+<tr><td><b>iMessage</b> with the summary and the tab's link</td><td>Fred's iPhone</td><td>The hook, through the Messages app on the Mac, from Fred's own Apple ID</td><td>After each morning run, so only on days the Mac is on</td></tr>
+<tr><td><b>The Daily Tasks tab</b></td><td>Chrome on the Mac (any browser, after sign-in)</td><td>The hook opens it</td><td>After each morning run</td></tr>
+<tr><td><b>Cost email</b></td><td>Fred's email</td><td>Costaware's cost report on AWS (also the aws-costs daily task)</td><td>Every day at 13:00 UTC, Mac on or off</td></tr>
+</table></div>
+<div class="note">Text messages from AWS (arriving even when the Mac is off) were tried and stopped (Dec 28, 2026): carriers require a business tax ID (EIN)
+for the sending number. If the LLC gets one, the registration script in <code>scripts/sms-register.py</code> restarts it.</div></div>
+
 <div class="section" id="flow"><div class="sh"><h2>What it does</h2></div>
 <div class="diagram"><h4>From login to the open tab</h4><div class="mermaid">
 sequenceDiagram
@@ -27,14 +38,16 @@ sequenceDiagram
     participant S as morning script
     participant A as AWS (runner)
     participant N as Notification Center
-    participant B as Browser
+    participant I as Messages app
+    participant B as Chrome
     L->>S: start at login or 07:45
     S->>S: already ran today? then stop
     S->>S: wait for the network, up to 2 minutes
     S->>A: aws lambda invoke dailytasks-runner, trigger mac-login
     A-->>S: run summary
     S->>N: notification, e.g. 3 ok, 1 warn
-    S->>B: open the Daily Tasks tab
+    S->>I: iMessage to Fred's iPhone with the summary and the link
+    S->>B: open the Daily Tasks tab in Chrome
     S->>S: write today's date and the log line
 </div></div></div>
 
@@ -45,6 +58,7 @@ sequenceDiagram
 <tr><td><code>mac/com.ffj.dailytasks.plist</code> (this repo)</td><td>The LaunchAgent definition, copied to <code>~/Library/LaunchAgents/</code> by the installer</td></tr>
 <tr><td><code>~/Library/Logs/dailytasks.log</code></td><td>One line per run: time, outcome, summary</td></tr>
 <tr><td><code>~/.dailytasks/last-run</code></td><td>Today's date after a successful run</td></tr>
+<tr><td><code>~/.dailytasks/config.json</code></td><td>Where the iMessage goes (<code>imessage_to</code>); kept on the Mac, never in the repo. Remove it to stop the iMessage.</td></tr>
 </table></div></div>
 
 <div class="section" id="creds"><div class="sh"><h2>Credentials</h2></div>
