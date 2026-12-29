@@ -59,11 +59,19 @@ SEND_ITEMS = [
     "Events carry IDs, titles and the draft, never the note's text. Nothing reaches anyone else without Fred's OK.",
     "DailyCalendar and DailyDocuments are designed, not built. Their events wait in a 90-day archive on the bus and are replayed when the apps exist.",
 ]
+PHONE = [
+    "One phone queue in the notes table holds everything meant for Fred's iPhone: reminders, new website messages, and daily-task warnings (for example AWS costs over budget).",
+    "The Mac takes the queue every 5 minutes with its invoke-only key, shows a Mac notification and sends an iMessage from Fred's own Apple ID. Items wait 2 days if the Mac is asleep.",
+    "The <b>To my iPhone</b> panel in DailyNotes has one switch per kind and <b>Send a test</b>. The switches are settings (<code>phone/*</code>); the page may change only those.",
+    "The morning message (summary and AWS costs) still comes from the Mac's 7:45 job.",
+    "Tested live on Dec 28, 2026: a message sent through the website's contact form reached the iPhone 4 minutes later.",
+]
 SETTINGS = [
     ["features/import/enabled", "Keep import", "true"],
     ["features/reminders/enabled", "Reminders fire", "true"],
     ["features/autolabel/enabled", "Suggest labels and related notes", "true"],
     ["features/send/enabled", "Send to Calendar and Documents", "true"],
+    ["phone/reminders, phone/messages, phone/warnings", "What goes to the iPhone (the To my iPhone panel)", "true"],
 ]
 TESTS = [
     ["Keep import: mapping, dates, colors, skips, imports once, batch limit", "Unit tests", "Built and tested"],
@@ -73,6 +81,7 @@ TESTS = [
     ["Suggestions are checked; a failing model suggests nothing", "Unit tests, and live", "Built and tested"],
     ["Meeting drafts: checked fields, past dates refused, no note text in events", "Unit tests, and live on 5 phrasings", "Built and tested"],
     ["Features turn off by setting", "Unit tests", "Built and tested"],
+    ["Website messages and warnings reach the phone queue in order; switches respected", "Unit tests, and live Dec 28", "Built and tested"],
     ["DailyCalendar and DailyDocuments act on the drafts", "Those apps", "Designed, not built"],
 ]
 
@@ -87,6 +96,7 @@ def main():
         ("remind", "Reminders", B.diagram("A reminder from the editor to the iPhone", REMIND) + B.ul(h(REMIND_ITEMS))),
         ("labels", "Suggested labels and related notes", B.ul(h(LABEL_ITEMS))),
         ("send", "Send to Calendar and Documents", B.diagram("Drafts for the suite, held until the apps are built", SEND) + B.ul(h(SEND_ITEMS))),
+        ("phone", "To my iPhone", B.ul(h(PHONE))),
         ("settings", "Settings", B.table(["Setting (under /daily/dailynotes/)", "Turns on", "Default"], SETTINGS)),
         ("tests", "Tests", B.table(["What", "How", "Status"], TESTS)),
         ("cost", "Cost", B.ul(["Scheduler, Lambda, the email topic and the archive bill per use. The Mac's pull every 5 minutes is about 8,600 Lambda calls a month, inside the free tier.",

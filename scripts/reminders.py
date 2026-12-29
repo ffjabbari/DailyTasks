@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""DailyNotes reminders on this Mac (DailyNotes Docs/007 FR-N14). Every 5 minutes, take the reminders that fired in AWS and show each one
+"""DailyNotes phone messages on this Mac (DailyNotes Docs/007 FR-N14, card 011). Every 5 minutes, take what DailyNotes queued for the
+phone (reminders, new website messages, daily-task warnings, tests) and show each one
 as a Mac notification and an iMessage to Fred's iPhone (the same number and Messages app as the morning message).
 Uses the invoke-only profile dailytasks-invoke. Standard library only. Reminder emails are sent from AWS as well, so a sleeping Mac
 delays only the notification and the iMessage, never the email.
@@ -67,9 +68,10 @@ def main(argv: list[str]) -> int:
         log(f"reminders: pull failed: {str(exc)[:200]}")
         return 0
     for r in due:
-        notify(f"Reminder: {r.get('title', '')}", r.get("text", "") or "Open DailyNotes")
-        imessage("\n".join(x for x in (f"Reminder: {r.get('title', '')}", r.get("text", ""), r.get("url", "")) if x))
-        log(f"reminders: delivered {r.get('note_id')}")
+        head = r.get("headline") or f"Reminder: {r.get('title', '')}"  # reminders, website messages, daily-task warnings, tests
+        notify(head, r.get("text", "") or "Open DailyNotes")
+        imessage("\n".join(x for x in (head, r.get("text", ""), r.get("url", "")) if x))
+        log(f"phone: delivered {r.get('kind', 'reminders')} {r.get('note_id', '')}".rstrip())
     return 0
 
 
