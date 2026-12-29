@@ -219,7 +219,8 @@ resource "aws_iam_user" "hook" {
 }
 
 resource "aws_iam_user_policy" "hook" {
-  name   = "invoke-runner-only"
-  user   = aws_iam_user.hook.name
-  policy = jsonencode({ Version = "2012-10-17", Statement = [{ Effect = "Allow", Action = "lambda:InvokeFunction", Resource = aws_lambda_function.runner.arn }] })
+  name = "invoke-runner-only"
+  user = aws_iam_user.hook.name
+  policy = jsonencode({ Version = "2012-10-17", Statement = [{ Effect = "Allow", Action = "lambda:InvokeFunction", Resource = [aws_lambda_function.runner.arn,
+  replace(aws_lambda_function.runner.arn, ":function:dailytasks-runner", ":function:dailynotes-reminder")] }] }) # DailyNotes reminders, pulled by scripts/reminders.py
 }
