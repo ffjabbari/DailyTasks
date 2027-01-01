@@ -32,9 +32,25 @@ APPS = [  # (repo, folder, icon, one line)
     ("DailyDocuments", "documents", "📄", "A writing partner on top of Google Docs: drafts from your own notes and meetings, proposed edits, fact checks, agendas and minutes."),
     ("DailyCalendar", "calendar", "📅", "A calendar that schedules for you, on top of Google Calendar and Outlook: one view across vendors, booking by conversation, briefings."),
     ("DailyMeetings", "meetings", "🎥", "An agent around the calls you already have in Meet, Teams or Zoom: minutes, decisions, action items and follow-ups."),
+    ("DailyAdvertising", "advertising", "📣", "Advertising for classes, jobs and an Agentic AI portfolio: drafts of posts, flyers and job ads, each approved before it goes out, with every answer traced to its ad."),
+    ("DailyClasses", "classes", "🎓", "Community classes in computers and AI, new immigrants first: sign-ups by QR code, lessons in the student's language, attendance, certificates."),
+    ("DailyWork", "work", "🧰", "Work for graduates of the classes, at rental homes and with other employers: jobs, matching, work orders on a phone, follow-ups."),
 ]
+PRIVATE_CARDS = {"DailyWork": {"005-hiring-rules.html"}}  # published only to the private copy
 
 REPLACE = [  # (pattern, replacement): personal details out of the public copy
+    (r"work\.interview\.scheduled", "work.call.scheduled"),
+    (r"An interview or client call for Fred", "A client call for Fred"),
+    (r"\binterviews, applications and client calls\b", "applications and client calls"),
+    (r"\bClient calls and interviews\b", "Client calls"), (r"\bclient calls and interviews\b", "client calls"),
+    (r"\binterviews and client calls\b", "client calls"), (r"\bApplications, interviews and client calls\b", "Applications and client calls"),
+    (r"\binterviews on DailyCalendar\b", "calls on DailyCalendar"), (r"\binterview practice with AI\b", "practice with AI"),
+    (r"\binterviews, ClientRequest sessions\b", "client calls, ClientRequest sessions"), (r"\binterviews, and talks\b", "client calls and talks"),
+    (r"\binterviews\b", "client calls"), (r"\bInterviews\b", "Client calls"), (r"\binterview\b", "client call"),
+    (r"\brecruiters, interviews\b", "hiring managers, client calls"), (r"\bRecruiters and clients\b", "Hiring managers and clients"),
+    (r"\bRecruiters, hiring managers, clients\b", "Hiring managers and clients"), (r"\brecruiter messages\b", "messages from hiring managers"),
+    (r"\brecruiters\b", "hiring managers"), (r"\bRecruiters\b", "Hiring managers"),
+    (r"\bjob descriptions\b", "job posts"),
     (r"git::ssh://git@github\.com/ffjabbari/DailyTasks\.git//terraform/modules/dailytaskable\?ref=v1\.0\.[01]", "../modules/dailytaskable"),
     (r"https://ffjconsultingllc\.com/docs2/dailytasks/", "https://(private dashboard)/"),
     (r"/docs2/dailytasks/data/", "/(private area)/dailytasks/data/"),
@@ -94,7 +110,8 @@ LANDING = """<!DOCTYPE html>
     <h3>Where this stands</h3>
     <p><b>Built and running:</b> DailyTasks, the runner and its morning dashboard, with the first daily task (AWS costs) and a Mac hook.
     <b>Designed:</b> DailyNotes, DailyDocuments, DailyCalendar and DailyMeetings: the idea and architecture, use cases with what to wrap and
-    what to own, integration use cases as events, connectors to Google and Microsoft, and how they compare. By Fred Jabbari, FFJ Consulting LLC.</p>
+    what to own, integration use cases as events, connectors to Google and Microsoft, and how they compare.
+    <b>Designed, as one pipeline:</b> DailyAdvertising brings people in, DailyClasses teaches them, DailyWork places them in work. By Fred Jabbari, FFJ Consulting LLC.</p>
   </div>
   <div class="cards-grid">
 {tiles}  </div>
@@ -135,8 +152,11 @@ def build() -> int:
         for f in src.iterdir():
             if f.suffix in (".css", ".js"):
                 shutil.copy(f, dst / f.name)
-            elif f.suffix == ".html" and not f.name.startswith("000-"):
+            elif f.suffix == ".html" and not f.name.startswith("000-") and f.name not in PRIVATE_CARDS.get(repo, ()):
                 text = scrub(f.read_text())
+                for hidden in PRIVATE_CARDS.get(repo, ()):  # the private card's tile and mentions stay out of the public index
+                    text = re.sub(r'\s*<div class="card" onclick="window.location.href=\'' + re.escape(hidden) + r'\'">.*?</div>\s*</div>', "", text, flags=re.S)
+                    text = re.sub(r", 005 the hiring rules \(private\)", "", text)
                 if f.name == "index.html":
                     text = text.replace('<nav class="topnav"><span class="title">', '<nav class="topnav"><a class="back" href="../index.html">← Daily suite</a><span class="title">', 1)
                 (dst / f.name).write_text(text)
